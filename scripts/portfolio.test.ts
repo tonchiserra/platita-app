@@ -1,4 +1,4 @@
-import { buildPerformance, buildPositions, dollarizedCost, type Operation } from "@/lib/utils/portfolio";
+import { buildPerformance, buildPositions, dollarizedCost, marketAmount, type Operation } from "@/lib/utils/portfolio";
 
 let pass = 0, fail = 0;
 const check = (n: string, c: boolean, x = "") => {
@@ -117,6 +117,18 @@ section("rendimiento mes a mes");
   const gap = buildPerformance(ops, ["2026-01", "2026-02"], toUsd, (_k, m) => (m === "2026-01" ? 60_000 : null));
   check("an unknown price carries the holding at cost", near(gap[1].valueUsd, 50_000));
   check("and flags the month", gap[1].atCost && !gap[0].atCost);
+}
+
+section("comisiones");
+{
+  // As the bank lists it: 10 units at 100 with a fee of 9, then 5 sold at 120 with a fee of 6.
+  const buy = { ...op("2026-01-10", "MELI", "buy", 10, 1_009, "USD", "cedear"), fee: 9 };
+  const sell = { ...op("2026-02-10", "MELI", "sell", 5, 594, "USD", "cedear"), fee: 6 };
+  check("a purchase counts without the fee it paid", marketAmount(buy) === 1_000);
+  check("a sale counts before the fee it was charged", marketAmount(sell) === 600);
+  check("without a fee, the total is the amount", marketAmount(op("2026-01-10", "BTC", "buy", 1, 650)) === 650);
+  const { positions } = buildPositions([buy, sell], marketAmount, { MELI: { usd: 110, source: "market" } });
+  check("cost and result are the bank's", near(positions[0].costUsd, 500) && near(positions[0].unrealizedPct, 10));
 }
 
 section("contra haber comprado dólares");

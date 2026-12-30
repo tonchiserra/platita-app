@@ -1,5 +1,6 @@
 import { CURRENCIES, PLATFORM_TYPES, PLATFORM_TYPE_LABELS, ASSET_TYPES } from "@/lib/constants/currencies";
 import { parseArgentineNumber } from "@/lib/utils/format";
+import { marketAmount } from "@/lib/utils/portfolio";
 
 /**
  * The shape of the backup workbook, and the validation that guards a restore.
@@ -79,6 +80,8 @@ export const COLUMNS: Record<SheetKey, ColumnDef[]> = {
     { key: "notes", header: "notas", type: "text", width: 30, optional: true },
     // Last and optional, so files exported before sales existed still import: blank is a purchase.
     { key: "side", header: "operación", type: "text", width: 12, optional: true },
+    // Also optional: blank is an operation without a fee.
+    { key: "fee", header: "comisión", type: "number", width: 12, optional: true },
   ],
   trades: [
     { key: "date", header: "fecha", type: "date", width: 14 },
@@ -158,6 +161,7 @@ export interface BackupInvestment {
   units: number;
   price_per_unit: number;
   total_amount: number;
+  fee: number;
   currency: string;
   platform: string | null;
   notes: string | null;
@@ -641,22 +645,29 @@ export function parseBackupWorkbook(sheets: RawSheet[]): ParseResult {
     }
     const platform = platformRef("investments", row, line, false);
     if (platform === undefined) continue;
-    // Same derivation the investment form uses, so a blank cell behaves as if
-    // the row had been typed into the app.
-    const units = readNumber(cell("investments", row, "unidades")) ?? (price > 0 ? total / price : 0);
     const sideText = normalise(cell("investments", row, "operación")).toLowerCase();
     if (sideText && !["compra", "venta", "buy", "sell"].includes(sideText)) {
       add("investments", line, `Operación «${sideText}» inválida. Válidas: compra, venta.`);
       continue;
     }
+    const side = sideText === "venta" || sideText === "sell" ? "sell" : "buy";
+    const fee = readNumber(cell("investments", row, "comisión")) ?? 0;
+    if (fee < 0) {
+      add("investments", line, "La comisión no puede ser negativa.");
+      continue;
+    }
+    // Same derivation the investment form uses, so a blank cell behaves as if
+    // the row had been typed into the app.
+    const units = readNumber(cell("investments", row, "unidades")) ?? (price > 0 ? marketAmount({ side, total_amount: total, fee }) / price : 0);
     data.investments.push({
       date,
       asset,
       asset_type: assetType,
-      side: sideText === "venta" || sideText === "sell" ? "sell" : "buy",
+      side,
       units,
       price_per_unit: price,
       total_amount: total,
+      fee,
       currency,
       platform,
       notes: normalise(cell("investments", row, "notas")) || null,

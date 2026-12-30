@@ -6,6 +6,7 @@ import { useWrite } from "@/lib/supabase/use-write";
 import { ASSET_TYPES } from "@/lib/constants/currencies";
 import { assetTypeLabel } from "@/lib/constants/labels";
 import { formatNumber, parseArgentineNumber, todayKey } from "@/lib/utils/format";
+import { marketAmount } from "@/lib/utils/portfolio";
 import type { PlatformOption } from "@/components/movements/MovementForm";
 
 export interface OperationInitial {
@@ -17,6 +18,7 @@ export interface OperationInitial {
   units: number;
   price_per_unit: number;
   total_amount: number;
+  fee: number;
   currency: string;
   platform_id: string | null;
   notes: string | null;
@@ -30,7 +32,7 @@ export interface KnownAsset {
 
 /**
  * A purchase or a sale. You type what you paid (or got) and the price per
- * unit; the units follow, as in the original form. Bonds count units as face
+ * unit; the units follow, once the fee is taken out of the total. Bonds count units as face
  * value, because the market quotes them per 100 of it.
  */
 export function OperationForm({
@@ -53,29 +55,34 @@ export function OperationForm({
   const { run, saving, error, setError } = useWrite();
   const [total, setTotal] = useState(initial ? String(initial.total_amount).replace(".", ",") : "");
   const [price, setPrice] = useState(initial ? String(initial.price_per_unit).replace(".", ",") : "");
+  const [fee, setFee] = useState(initial?.fee ? String(initial.fee).replace(".", ",") : "");
+  const [side, setSide] = useState<"buy" | "sell">(initial?.side ?? defaultSide);
   const [asset, setAsset] = useState(initial?.asset ?? "");
   const known = assets.find((a) => a.asset.toUpperCase() === asset.trim().toUpperCase());
   const [assetType, setAssetType] = useState(initial?.asset_type ?? "crypto");
   const type = known?.assetType ?? assetType;
   const t = parseArgentineNumber(total);
   const p = parseArgentineNumber(price);
-  const units = t > 0 && p > 0 ? t / p : null;
+  const f = fee.trim() ? parseArgentineNumber(fee) : 0;
+  const atMarket = marketAmount({ side, total_amount: t, fee: f });
+  const units = atMarket > 0 && p > 0 ? atMarket / p : null;
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    const side = (data.get("side") as "buy" | "sell" | null) ?? "buy";
     if (!asset.trim()) return setError("Indicá el activo.");
     if (!(t > 0) || !(p > 0)) return setError("Ingresá el monto total y el precio por unidad.");
+    if (!(f >= 0) || units === null) return setError("La comisión tiene que ser menor que el monto total.");
     if (side === "sell" && !canSell) return setError("Para cargar ventas falta aplicar la migración 004 en Supabase.");
 
     const row: Record<string, unknown> = {
       date: String(data.get("date")),
       asset: asset.trim(),
       asset_type: type,
-      units: t / p,
+      units,
       price_per_unit: p,
       total_amount: t,
+      fee: f,
       currency: String(data.get("currency") ?? "USD"),
       platform_id: (data.get("platform_id") as string) || null,
       notes: String(data.get("notes") ?? "").trim() || null,
@@ -90,7 +97,15 @@ export function OperationForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className={ui.stack} noValidate>
+    <form
+      onSubmit={onSubmit}
+      onChange={(e) => {
+        const input = e.target as unknown as HTMLInputElement;
+        if (input.name === "side") setSide(input.value === "sell" ? "sell" : "buy");
+      }}
+      className={ui.stack}
+      noValidate
+    >
       <SegmentedRadio
         name="side"
         label="Tipo de operación"
@@ -143,6 +158,14 @@ export function OperationForm({
           <Input id={`${id}-price`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" autoComplete="off" />
         </Field>
       </div>
+
+      <Field
+        label="Comisión (opcional)"
+        htmlFor={`${id}-fee`}
+        hint={side === "sell" ? "Lo que te descontaron del monto total. No cuenta en el resultado." : "La parte del monto total que se llevó la plataforma. No cuenta en el resultado."}
+      >
+        <Input id={`${id}-fee`} inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="0" autoComplete="off" />
+      </Field>
 
       <div className={ui.grid2}>
         <Field label="Moneda" htmlFor={`${id}-cur`}>

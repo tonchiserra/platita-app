@@ -25,7 +25,7 @@
 - **Torta «Cómo se reparte».** Cuánto pesa cada inversión en la cartera, a su valor de hoy en pesos. Usa el mismo componente que la de Gastos.
 - **Rendimiento contra el dólar.** El gráfico suma la línea «Si hubieras comprado dólares»: lo pagado en cada compra, pasado a dólares al blue de ese día y valuado al blue de cada mes. Arranca visible y se oculta con «vs. dolarizado», como en Patrimonio. El último punto da el mismo resultado en dólares que la tarjeta de arriba.
 - **Desde cuándo.** El resultado de cada posición cuenta desde que se compró lo que todavía se tiene. Si se vendió todo y se volvió a comprar, arranca de nuevo. El detalle muestra la fecha de esa primera compra.
-- **Comisiones incluidas.** El costo es lo que se pagó. Brubank calcula su rendimiento sin la comisión (cerca de 0,9 %), así que Platita da un poco menos.
+- **Sin comisiones.** El costo y el resultado no cuentan la comisión (cerca de 0,9 %), igual que Brubank. Se guarda aparte, en `investments.fee` (migración 009); `total_amount` la sigue incluyendo, como en el historial del banco.
 
 ## Fuera de alcance
 

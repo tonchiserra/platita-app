@@ -4,7 +4,7 @@ import { getCryptoMonthlyCloses, getCryptoPriceMap } from "@/lib/api/crypto-pric
 import { getFundMonthlyCloses, getFundQuotes } from "@/lib/api/funds";
 import { getMarketMonthlyCloses, getMarketQuotes } from "@/lib/api/market";
 import { getAssetPrices, getConverter, getInvestments, type InvestmentRow } from "@/lib/data";
-import { assetKey, buildPerformance, buildPesoBook, buildPositions, dollarizedCost, type CurrentPrice, type Operation } from "@/lib/utils/portfolio";
+import { assetKey, buildPerformance, buildPesoBook, buildPositions, dollarizedCost, marketAmount, type CurrentPrice, type Operation } from "@/lib/utils/portfolio";
 import { currentMonthKey, endOfMonth, monthRange } from "@/lib/utils/format";
 
 /**
@@ -14,7 +14,7 @@ import { currentMonthKey, endOfMonth, monthRange } from "@/lib/utils/format";
  */
 export const getPortfolio = cache(async () => {
   const [ops, conv, manual] = await Promise.all([getInvestments(), getConverter(), getAssetPrices()]);
-  const toUsd = (op: Operation) => conv.toUsd({ amount: op.total_amount, currency: op.currency, date: op.date });
+  const toUsd = (op: Operation) => conv.toUsd({ amount: marketAmount(op), currency: op.currency, date: op.date });
 
   // One representative row per asset decides where to look its price up.
   const byKey = new Map<string, InvestmentRow>();
@@ -52,7 +52,7 @@ export const getPortfolio = cache(async () => {
   }
 
   const { positions, summary } = buildPositions(ops, toUsd, prices);
-  const toArs = (op: Operation) => conv.toArs({ amount: op.total_amount, currency: op.currency, date: op.date });
+  const toArs = (op: Operation) => conv.toArs({ amount: marketAmount(op), currency: op.currency, date: op.date });
   const pesos = buildPesoBook(ops, toArs, prices, conv.fx.usdRate);
   return { ops, positions, summary, pesos, prices, quoteCurrency, manualByKey, manualAvailable: manual.available, conv, assets };
 });
@@ -110,8 +110,8 @@ export const getPerformance = cache(async (): Promise<PerformanceSeries | null> 
     return best ? series.get(best)! : null;
   };
 
-  const toUsd = (op: Operation) => conv.toUsd({ amount: op.total_amount, currency: op.currency, date: op.date });
-  const toArs = (op: Operation) => conv.toArs({ amount: op.total_amount, currency: op.currency, date: op.date });
+  const toUsd = (op: Operation) => conv.toUsd({ amount: marketAmount(op), currency: op.currency, date: op.date });
+  const toArs = (op: Operation) => conv.toArs({ amount: marketAmount(op), currency: op.currency, date: op.date });
   const usd = buildPerformance(ops, months, toUsd, priceUsdAt);
   // Today at the live rate, so the last point is the figure at the top of the page.
   const rateAt = (month: string) => (month === current && conv.fx.usdRate) || conv.blue(endOfMonth(month));

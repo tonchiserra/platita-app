@@ -233,6 +233,7 @@ export interface InvestmentRow {
   units: number;
   price_per_unit: number;
   total_amount: number;
+  fee: number;
   currency: string;
   platform_id: string | null;
   notes: string | null;
@@ -259,6 +260,7 @@ export const getInvestments = cache(async (): Promise<InvestmentRow[]> => {
     units: Number(r.units),
     price_per_unit: Number(r.price_per_unit),
     total_amount: Number(r.total_amount),
+    fee: Number(r.fee ?? 0),
     currency: r.currency as string,
     platform_id: (r.platform_id as string | null) ?? null,
     notes: (r.notes as string | null) ?? null,

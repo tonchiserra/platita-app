@@ -224,6 +224,7 @@ async function fetchBackup(): Promise<{
     units: Number(row.units),
     price_per_unit: Number(row.price_per_unit),
     total_amount: Number(row.total_amount),
+    fee: Number((row as { fee?: number }).fee ?? 0),
     currency: row.currency,
     platform: row.platform_id ? nameById.get(row.platform_id) ?? null : null,
     notes: row.notes ?? null,
@@ -457,13 +458,15 @@ export function DataTransfer() {
       }
 
       const hasSales = pending.investments.some((row) => row.side === "sell");
+      const hasFees = pending.investments.some((row) => row.fee > 0);
       if (pending.investments.length > 0) {
         const { error: investmentError } = await supabase.from("investments").insert(
-          pending.investments.map(({ platform, side, ...row }) => ({
+          pending.investments.map(({ platform, side, fee, ...row }) => ({
             ...row,
-            // Without a sale in the file the column is left to its default, so a
-            // restore still works on a database without migration 004.
+            // Without a sale or a fee in the file those columns are left to their
+            // defaults, so a restore still works without migrations 004 and 009.
             ...(hasSales ? { side } : {}),
+            ...(hasFees ? { fee } : {}),
             user_id: id,
             platform_id: platformId(platform),
           }))

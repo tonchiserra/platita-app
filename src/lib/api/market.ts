@@ -24,15 +24,25 @@ type HistoryPanel = "cedears" | "stocks" | "bonds";
 
 const FIXED_INCOME: ReadonlySet<Panel> = new Set(["arg_bonds", "arg_notes", "arg_corp"]);
 
+const TIMEOUT_MS = 4000;
+
+/** The last good answer of this server instance, for when data912 fails. */
+const lastPanel = new Map<Panel, LiveRow[]>();
+
+/**
+ * Live quotes skip Next's cache on purpose: a stale entry is served first and
+ * refreshed only for the next visit, so opening the app after a few hours
+ * showed the prices of the last time. data912 caches them for 30 s itself.
+ */
 async function getPanel(panel: Panel): Promise<LiveRow[] | null> {
   try {
-    const res = await fetch(`${BASE}/live/${panel}`, { next: { revalidate: 300 } });
-    if (!res.ok) return null;
-    const rows = (await res.json()) as LiveRow[];
-    return Array.isArray(rows) ? rows : null;
+    const res = await fetch(`${BASE}/live/${panel}`, { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const rows = res.ok ? ((await res.json()) as LiveRow[]) : null;
+    if (Array.isArray(rows) && rows.length > 0) lastPanel.set(panel, rows);
   } catch {
-    return null;
+    // Falls through to the last good answer.
   }
+  return lastPanel.get(panel) ?? null;
 }
 
 function lastPrice(row: LiveRow): number | null {

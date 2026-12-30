@@ -19,9 +19,19 @@ export interface Operation {
   asset_type: string;
   side: "buy" | "sell";
   units: number;
+  /** What left or entered the account, fee included. */
   total_amount: number;
+  /** What the platform charged, in the same currency. */
+  fee?: number;
   currency: string;
 }
+
+/**
+ * The operation at its market price, without the platform's fee. This is what
+ * the portfolio counts as cost, because it is what the bank counts.
+ */
+export const marketAmount = (op: Pick<Operation, "side" | "total_amount" | "fee">): number =>
+  op.side === "sell" ? op.total_amount + (op.fee ?? 0) : op.total_amount - (op.fee ?? 0);
 
 export type PriceSource = "manual" | "market" | "crypto" | "fund";
 

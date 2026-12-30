@@ -16,9 +16,10 @@ const SOURCE_LABEL = { crypto: "Binance", market: "BYMA · data912", fund: "CAFC
  * chart. The dollar result, at the blue of each purchase, stays underneath.
  * Only what is held today: results of past sales are left out (user request).
  */
-export function PortfolioSummaryBoxes({ summary, pesos, hasAccounts }: { summary: PortfolioSummary; pesos: PortfolioSummary; hasAccounts?: boolean }) {
+export function PortfolioSummaryBoxes({ summary, pesos, hasAccounts, hasFees }: { summary: PortfolioSummary; pesos: PortfolioSummary; hasAccounts?: boolean; hasFees?: boolean }) {
   if (pesos.costUsd <= 0) return null;
   const winning = pesos.unrealizedUsd >= 0;
+  const leftOut = [hasAccounts && "las cuentas", hasFees && "las comisiones"].filter(Boolean);
   return (
     <div className={s.summary}>
       <Box tone={winning ? "up" : "down"} className={s.stat}>
@@ -34,7 +35,7 @@ export function PortfolioSummaryBoxes({ summary, pesos, hasAccounts }: { summary
       <Box tone="grey" className={s.stat}>
         <span className={s.statLabel}>Pagaste</span>
         <Money className={s.statValue} value={pesos.costUsd} currency="ARS" />
-        <span className={s.statSub}>{hasAccounts ? "Por tus inversiones, sin contar las cuentas" : "Por lo que tenés hoy"}</span>
+        <span className={s.statSub}>{leftOut.length > 0 ? `Por tus inversiones, sin contar ${leftOut.join(" ni ")}` : "Por lo que tenés hoy"}</span>
         <span className={s.statSub}>
           En dólares: <Money value={summary.costUsd} currency="USD" decimals={0} />
         </span>
@@ -215,6 +216,7 @@ export function PositionCards({
   positions,
   pesos,
   share = 1,
+  hasFees,
   manual,
   manualAvailable,
 }: {
@@ -222,6 +224,8 @@ export function PositionCards({
   pesos: PesoBook;
   /** Part of the portfolio that is positions, 0–1; the rest is interest accounts. */
   share?: number;
+  /** Some operation carries a fee, which the results leave out. */
+  hasFees?: boolean;
   manual: Map<string, ManualPrice>;
   manualAvailable: boolean;
 }) {
@@ -239,7 +243,7 @@ export function PositionCards({
         <p className="muted">No tenés inversiones en este momento.</p>
       ) : (
         <>
-          <p className="muted">Lo que gana o pierde cada una desde que la compraste.</p>
+          <p className="muted">Lo que gana o pierde cada una desde que la compraste{hasFees && ", sin contar las comisiones"}.</p>
           <div className={s.positions}>
             {open.map((p, index) => (
               <PositionCard key={p.key} position={p} {...inOwn(p)} weight={p.weight * share} index={index} manual={manual.get(p.key) ?? null} manualAvailable={manualAvailable} />

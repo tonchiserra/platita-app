@@ -40,6 +40,7 @@ async function PortfolioContent() {
   const accountsArs = yieldTotals(yieldAccounts.rows, usdRate)?.balanceArs ?? 0;
   const positionsArs = pesos.summary.valueUsd;
   const totalArs = positionsArs + accountsArs;
+  const hasFees = ops.some((o) => o.fee > 0);
   const platformName = new Map(platforms.map((p) => [p.id, p.name]));
   const accountParts =
     accountsArs > 0
@@ -77,7 +78,7 @@ async function PortfolioContent() {
               )
             }
           />
-          <PortfolioSummaryBoxes summary={summary} pesos={pesos.summary} hasAccounts={accountsArs > 0} />
+          <PortfolioSummaryBoxes summary={summary} pesos={pesos.summary} hasAccounts={accountsArs > 0} hasFees={hasFees} />
         </div>
       )}
 
@@ -90,7 +91,7 @@ async function PortfolioContent() {
       )}
 
       {ops.length > 0 && (
-        <PositionCards positions={positions} pesos={pesos} share={totalArs > 0 ? positionsArs / totalArs : 1} manual={new Map([...manualByKey].map(([k, r]) => [k, { price: r.price, currency: r.currency }]))} manualAvailable={manualAvailable} />
+        <PositionCards positions={positions} pesos={pesos} share={totalArs > 0 ? positionsArs / totalArs : 1} hasFees={hasFees} manual={new Map([...manualByKey].map(([k, r]) => [k, { price: r.price, currency: r.currency }]))} manualAvailable={manualAvailable} />
       )}
 
       {yieldAccounts.available && <YieldAccounts accounts={yieldAccounts.rows} platforms={platformOptions} usdRate={usdRate} />}
