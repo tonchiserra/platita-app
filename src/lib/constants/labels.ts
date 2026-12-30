@@ -45,6 +45,7 @@ export const categoryLabel = (category: string) => CATEGORY_LABELS[category] ?? 
 export const ASSET_TYPE_LABELS: Record<AssetType, string> = {
   crypto: "Cripto",
   cedear: "CEDEAR",
+  fund: "Fondo",
   stock: "Acción",
   bond: "Bono / ON",
   other: "Otro",

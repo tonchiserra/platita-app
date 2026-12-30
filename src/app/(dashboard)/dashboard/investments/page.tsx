@@ -24,7 +24,7 @@ export default function InvestmentsPage() {
 }
 
 async function PortfolioContent() {
-  const [{ ops, positions, summary, manualByKey, manualAvailable, conv }, platforms, canSell] = await Promise.all([
+  const [{ ops, positions, summary, pesoResults, manualByKey, manualAvailable, conv }, platforms, canSell] = await Promise.all([
     getPortfolio(),
     getPlatforms(),
     hasSidesColumn(),
@@ -55,7 +55,7 @@ async function PortfolioContent() {
             changeLabel="sobre lo invertido"
             meta={summary.unpricedAssets.length > 0 ? `Sin precio, valuados al costo: ${summary.unpricedAssets.join(", ")}.` : undefined}
           />
-          <PortfolioSummaryBoxes summary={summary} usdRate={usdRate} />
+          <PortfolioSummaryBoxes summary={summary} pesoResults={pesoResults} usdRate={usdRate} />
         </div>
       )}
 
@@ -66,7 +66,7 @@ async function PortfolioContent() {
       )}
 
       {ops.length > 0 && (
-        <PositionCards positions={positions} manual={new Map([...manualByKey].map(([k, r]) => [k, { price: r.price, currency: r.currency }]))} manualAvailable={manualAvailable} />
+        <PositionCards positions={positions} pesoResults={pesoResults} manual={new Map([...manualByKey].map(([k, r]) => [k, { price: r.price, currency: r.currency }]))} manualAvailable={manualAvailable} />
       )}
 
       <Section label="Operaciones" title="Compras y ventas" aside={<NewOperationButton platforms={platformOptions} assets={known} canSell={canSell} />}>

@@ -132,8 +132,10 @@ What the money earned beyond what was saved into it, in **dollars** (each close 
 - Current prices, in priority order:
   1. `asset_prices` (manual, per user, migration 004).
   2. data912 (`src/lib/api/market.ts`) for CEDEARs, stocks and bonds. ARS ÷ today's blue; `D`/`C` tickers are USD; fixed income quotes per 100 face value.
-  3. Binance (`src/lib/api/crypto-prices.ts`, any `<ASSET>USDT` pair).
-- History: Binance monthly klines and data912 `/historical/*`.
+  3. ArgentinaDatos (`src/lib/api/funds.ts`) for mutual funds (`asset_type = 'fund'`, migration 007). The asset is the fund's **full name with its class** ("SBS Acciones Argentina - Clase A"), because each class has its own value; the URL slug comes from it. `valorCuotaparte` is per **1,000 shares** and arrives one or more business days late. Don't use the `/fondos` list: it is 31 MB.
+  4. Binance (`src/lib/api/crypto-prices.ts`, any `<ASSET>USDT` pair).
+- History: Binance monthly klines, data912 `/historical/*` and ArgentinaDatos `/fondos/{slug}/historico`. data912 has no history for some CEDEARs it quotes live (NU, SPCX, IBIT, ANT, SHOP, PETR3, IVE), and it does not adjust for ratio changes (SPY went 3 to 1 on 2026-05-29).
+- **Nominal peso results** (`buildPesoResults`, `sumPesoResults`): positions traded only in pesos also show their result in pesos, the figure the bank shows. The main result stays in dollars at the blue of each date, so the two can have opposite signs. Costs include commissions; Brubank's own figure leaves them out.
 
 ### Trading
 
@@ -180,6 +182,8 @@ Migrations live in `supabase/migrations/` and are applied with `psql` (or the SQ
 - recreates every policy with `(select auth.uid())` and `to authenticated`;
 - adds the missing FK indexes (`snapshot_id` had none);
 - adds `investments.side` and `asset_prices`.
+
+`007_fund_asset_type.sql` (applied 2026-12-30) lets `investments.asset_type` be `fund`.
 
 `005_exchange_connections.sql` and `006_exchange_vault.sql` (both applied 2026-11-21) add `exchange_connections`, `trades.source`/`external_id`, the Vault functions and the column grants. Run SQL with `npx supabase@3.2.0 db query --remote=jbswqjpiodczpiisfrit`: the linked project in `supabase/.temp` is still the old us-west-2 one. `--read-only` runs as a read-only role, so writes and DDL go without it, with `--yes`.
 

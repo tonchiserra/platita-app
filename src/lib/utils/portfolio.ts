@@ -23,7 +23,7 @@ export interface Operation {
   currency: string;
 }
 
-export type PriceSource = "manual" | "market" | "crypto";
+export type PriceSource = "manual" | "market" | "crypto" | "fund";
 
 export interface CurrentPrice {
   usd: number;
@@ -185,6 +185,47 @@ export function buildPositions(
   );
 
   return { positions, summary };
+}
+
+export interface PesoResult {
+  costArs: number;
+  /** Null when the position is closed or has no price. */
+  unrealizedArs: number | null;
+  unrealizedPct: number | null;
+  realizedArs: number;
+}
+
+/**
+ * The nominal peso result of every asset traded **only in pesos**, which is
+ * the figure the bank shows. Anything touched in dollars is left out: its
+ * pesos would be a conversion, not what was paid.
+ */
+export function buildPesoResults(
+  ops: readonly Operation[],
+  prices: Record<string, CurrentPrice>,
+  usdRate: number
+): Map<string, PesoResult> {
+  const inDollars = new Set(ops.filter((op) => op.currency !== "ARS").map((op) => assetKey(op.asset)));
+  const own = ops.filter((op) => !inDollars.has(assetKey(op.asset)));
+  // The arithmetic is the same in any currency: here both sides are pesos.
+  const pesoPrices: Record<string, CurrentPrice> = {};
+  if (usdRate > 0) for (const [key, p] of Object.entries(prices)) pesoPrices[key] = { ...p, usd: p.usd * usdRate };
+  const { positions } = buildPositions(own, (op) => op.total_amount, pesoPrices);
+  return new Map(
+    positions.map((p) => [p.key, { costArs: p.costUsd, unrealizedArs: p.unrealizedUsd, unrealizedPct: p.unrealizedPct, realizedArs: p.realizedUsd }])
+  );
+}
+
+/** The open, priced peso positions together. Null when there are none. */
+export function sumPesoResults(results: Map<string, PesoResult>): { unrealizedArs: number; unrealizedPct: number } | null {
+  let cost = 0;
+  let result = 0;
+  for (const r of results.values()) {
+    if (r.unrealizedArs === null) continue;
+    cost += r.costArs;
+    result += r.unrealizedArs;
+  }
+  return cost > 0 ? { unrealizedArs: result, unrealizedPct: (result / cost) * 100 } : null;
 }
 
 export interface PerformancePoint {

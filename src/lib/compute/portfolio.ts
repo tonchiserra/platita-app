@@ -1,14 +1,15 @@
 import "server-only";
 import { cache } from "react";
 import { getCryptoMonthlyCloses, getCryptoPriceMap } from "@/lib/api/crypto-prices";
+import { getFundMonthlyCloses, getFundQuotes } from "@/lib/api/funds";
 import { getMarketMonthlyCloses, getMarketQuotes } from "@/lib/api/market";
 import { getAssetPrices, getConverter, getInvestments, type InvestmentRow } from "@/lib/data";
-import { assetKey, buildPerformance, buildPositions, type CurrentPrice, type Operation } from "@/lib/utils/portfolio";
+import { assetKey, buildPerformance, buildPesoResults, buildPositions, type CurrentPrice, type Operation } from "@/lib/utils/portfolio";
 import { currentMonthKey, endOfMonth, monthRange } from "@/lib/utils/format";
 
 /**
  * The portfolio as the investments page shows it: every operation, live prices
- * from three sources (manual beats market beats nothing), positions and their
+ * from four sources (manual beats the automatic ones), positions and their
  * results in USD. Cached per request so the page's sections share it.
  */
 export const getPortfolio = cache(async () => {
@@ -21,8 +22,15 @@ export const getPortfolio = cache(async () => {
   const assets = [...byKey.values()];
 
   const cryptoNames = assets.filter((a) => a.asset_type === "crypto").map((a) => a.asset);
-  const marketAssets = assets.filter((a) => a.asset_type !== "crypto").map((a) => ({ asset: a.asset, assetType: a.asset_type }));
-  const [cryptoPrices, marketQuotes] = await Promise.all([getCryptoPriceMap(cryptoNames), getMarketQuotes(marketAssets)]);
+  const fundNames = assets.filter((a) => a.asset_type === "fund").map((a) => a.asset);
+  const marketAssets = assets
+    .filter((a) => a.asset_type !== "crypto" && a.asset_type !== "fund")
+    .map((a) => ({ asset: a.asset, assetType: a.asset_type }));
+  const [cryptoPrices, marketQuotes, fundQuotes] = await Promise.all([
+    getCryptoPriceMap(cryptoNames),
+    getMarketQuotes(marketAssets),
+    getFundQuotes(fundNames),
+  ]);
 
   const prices: Record<string, CurrentPrice> = {};
   const quoteCurrency: Record<string, "ARS" | "USD"> = {};
@@ -32,6 +40,11 @@ export const getPortfolio = cache(async () => {
     if (usd > 0) prices[assetKey(name)] = { usd, source: "market", change: q.change };
     quoteCurrency[assetKey(name)] = q.currency;
   }
+  for (const [name, q] of Object.entries(fundQuotes)) {
+    const usd = q.currency === "USD" ? q.price : conv.fx.usdRate > 0 ? q.price / conv.fx.usdRate : 0;
+    if (usd > 0) prices[assetKey(name)] = { usd, source: "fund" };
+    quoteCurrency[assetKey(name)] = q.currency;
+  }
   const manualByKey = new Map(manual.rows.map((r) => [assetKey(r.asset), r]));
   for (const [key, r] of manualByKey) {
     const usd = r.currency === "USD" ? r.price : conv.fx.usdRate > 0 ? r.price / conv.fx.usdRate : 0;
@@ -39,7 +52,8 @@ export const getPortfolio = cache(async () => {
   }
 
   const { positions, summary } = buildPositions(ops, toUsd, prices);
-  return { ops, positions, summary, prices, quoteCurrency, manualByKey, manualAvailable: manual.available, conv, assets };
+  const pesoResults = buildPesoResults(ops, prices, conv.fx.usdRate);
+  return { ops, positions, summary, pesoResults, prices, quoteCurrency, manualByKey, manualAvailable: manual.available, conv, assets };
 });
 
 export interface PerformanceSeries {
@@ -51,7 +65,7 @@ export interface PerformanceSeries {
 
 /**
  * Monthly invested capital against market value. Month-end closes come from
- * Binance (crypto) and data912 (the Argentine market); a month without a
+ * Binance (crypto), data912 (the Argentine market) and ArgentinaDatos (funds); a month without a
  * price carries the holding at cost. Pesos: invested is nominal, value is the
  * dollar value at that month's blue.
  */
@@ -68,9 +82,9 @@ export const getPerformance = cache(async (): Promise<PerformanceSeries | null> 
       const key = assetKey(a.asset);
       if (manualByKey.has(key)) return closes.set(key, null);
       if (a.asset_type === "crypto") return closes.set(key, await getCryptoMonthlyCloses(a.asset));
-      const raw = await getMarketMonthlyCloses(a.asset, a.asset_type, first);
+      const raw = await (a.asset_type === "fund" ? getFundMonthlyCloses(a.asset, first) : getMarketMonthlyCloses(a.asset, a.asset_type, first));
       if (!raw) return closes.set(key, null);
-      // data912 history is in the ticker's own currency: pesos for base tickers.
+      // Both histories are in the asset's own currency: pesos for base tickers.
       const dollarTicker = quoteCurrency[key] === "USD";
       const usd = new Map<string, number>();
       for (const [m, c] of raw) {

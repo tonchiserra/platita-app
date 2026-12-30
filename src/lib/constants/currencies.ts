@@ -36,6 +36,7 @@ export const ASSET_TYPES = [
   "stock",
   "bond",
   "cedear",
+  "fund",
   "other",
 ] as const;
 

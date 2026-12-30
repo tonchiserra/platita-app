@@ -65,7 +65,7 @@ export interface Investment {
   user_id: string;
   date: string;
   asset: string;
-  asset_type: "crypto" | "stock" | "bond" | "cedear" | "other";
+  asset_type: "crypto" | "stock" | "bond" | "cedear" | "fund" | "other";
   units: number;
   price_per_unit: number;
   total_amount: number;

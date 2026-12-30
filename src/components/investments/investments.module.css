@@ -92,11 +92,12 @@
   font-family: var(--font-display);
   font-stretch: 125%;
   font-size: var(--fs-18);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
+  /* Fund names are long and end in the class, which tells them apart: wrap, never cut. */
+  overflow-wrap: anywhere;
 }
 .posWeight {
+  flex-shrink: 0;
   font-size: var(--fs-12);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
@@ -113,6 +114,17 @@
   font-weight: var(--fw-cifra);
   font-size: var(--fs-28);
   line-height: 1;
+}
+.posPesos {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+  font-size: var(--fs-13);
+}
+.posPesos > :first-child {
+  color: var(--text-2);
 }
 .bar {
   height: 4px;

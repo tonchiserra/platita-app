@@ -56,6 +56,7 @@ export function OperationForm({
   const [asset, setAsset] = useState(initial?.asset ?? "");
   const known = assets.find((a) => a.asset.toUpperCase() === asset.trim().toUpperCase());
   const [assetType, setAssetType] = useState(initial?.asset_type ?? "crypto");
+  const type = known?.assetType ?? assetType;
   const t = parseArgentineNumber(total);
   const p = parseArgentineNumber(price);
   const units = t > 0 && p > 0 ? t / p : null;
@@ -71,7 +72,7 @@ export function OperationForm({
     const row: Record<string, unknown> = {
       date: String(data.get("date")),
       asset: asset.trim(),
-      asset_type: known?.assetType ?? assetType,
+      asset_type: type,
       units: t / p,
       price_per_unit: p,
       total_amount: t,
@@ -102,7 +103,7 @@ export function OperationForm({
       />
 
       <div className={ui.grid2}>
-        <Field label="Activo" htmlFor={`${id}-asset`} hint={known ? `Tenés ${formatNumber(known.units, known.units < 1 ? 6 : 2)}` : "Ticker: BTC, AAPL, GGAL, AL30…"}>
+        <Field label="Activo" htmlFor={`${id}-asset`} hint={known ? `Tenés ${formatNumber(known.units, known.units < 1 ? 6 : 2)}` : type === "fund" ? "Nombre completo con la clase: SBS Acciones Argentina - Clase A" : "Ticker: BTC, AAPL, GGAL, AL30…"}>
           <Input
             id={`${id}-asset`}
             list={`${id}-assets`}
@@ -120,7 +121,7 @@ export function OperationForm({
           </datalist>
         </Field>
         <Field label="Tipo" htmlFor={`${id}-type`}>
-          <Select id={`${id}-type`} value={known?.assetType ?? assetType} onChange={(e) => setAssetType(e.target.value)} disabled={!!known}>
+          <Select id={`${id}-type`} value={type} onChange={(e) => setAssetType(e.target.value)} disabled={!!known}>
             {ASSET_TYPES.map((t) => (
               <option key={t} value={t}>
                 {assetTypeLabel(t)}
@@ -137,7 +138,7 @@ export function OperationForm({
         <Field
           label="Precio por unidad"
           htmlFor={`${id}-price`}
-          hint={units !== null ? `= ${formatNumber(units, units < 1 ? 8 : 4)} unidades` : (known?.assetType ?? assetType) === "bond" ? "Bonos: precio por 1 de nominal (cotización ÷ 100)" : undefined}
+          hint={units !== null ? `= ${formatNumber(units, units < 1 ? 8 : 4)} unidades` : type === "bond" ? "Bonos: precio por 1 de nominal (cotización ÷ 100)" : type === "fund" ? "Valor de una cuotaparte el día de la operación" : undefined}
         >
           <Input id={`${id}-price`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" autoComplete="off" />
         </Field>
