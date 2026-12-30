@@ -6,6 +6,7 @@ import { getDolarBlue, getDolarBlueHistory, getEuroBlue, makeBlueLookup } from "
 import { getCryptoPrices } from "@/lib/api/crypto-prices";
 import { makeHistoricalConverter } from "@/lib/utils/currency-conversion";
 import { resolveCategories } from "@/lib/utils/expense-categories";
+import type { YieldAccount } from "@/lib/utils/yield-accounts";
 import type { ExchangeRates, ExpenseCategoryRow, Platform } from "@/types/database";
 
 /**
@@ -281,6 +282,26 @@ export const getAssetPrices = cache(async (): Promise<{ rows: AssetPriceRow[]; a
   if (error) return { rows: [], available: false };
   return {
     rows: (data ?? []).map((r) => ({ ...r, price: Number(r.price) })) as AssetPriceRow[],
+    available: true,
+  };
+});
+
+/** Accounts that pay interest, in the order they were added. A missing table (migration 008 not applied) hides the section. */
+export const getYieldAccounts = cache(async (): Promise<{ rows: YieldAccount[]; available: boolean }> => {
+  const { user, supabase } = await getSession();
+  const { data, error } = await supabase
+    .from("yield_accounts")
+    .select("id, name, platform_id, currency, balance, earned, earned_since, rate, updated_at")
+    .eq("user_id", user.id)
+    .order("created_at");
+  if (error) return { rows: [], available: false };
+  return {
+    rows: (data ?? []).map((r) => ({
+      ...r,
+      balance: Number(r.balance),
+      earned: Number(r.earned),
+      rate: r.rate === null ? null : Number(r.rate),
+    })) as YieldAccount[],
     available: true,
   };
 });

@@ -1,46 +1,34 @@
 import { Badge, Box, Delta, Money, Section } from "@/components/ui";
 import { assetTypeLabel } from "@/lib/constants/labels";
 import { formatPercent } from "@/lib/utils/format";
-import { sumPesoResults, type PesoResult, type PortfolioSummary, type Position } from "@/lib/utils/portfolio";
+import type { PesoBook, PortfolioSummary, Position } from "@/lib/utils/portfolio";
 import { PriceButton } from "./PortfolioClient";
 import s from "./investments.module.css";
 
 const SOURCE_LABEL = { crypto: "Binance", market: "BYMA · data912", fund: "CAFCI · ArgentinaDatos", manual: "Manual" } as const;
 
-export function PortfolioSummaryBoxes({
-  summary,
-  pesoResults,
-  usdRate,
-}: {
-  summary: PortfolioSummary;
-  pesoResults: Map<string, PesoResult>;
-  usdRate: number;
-}) {
-  const nominal = sumPesoResults(pesoResults);
-  // Pesos first, at today's blue; the dollars the results are computed in stay underneath.
-  const ars = (usd: number) => (usdRate > 0 ? usd * usdRate : 0);
+/**
+ * Nominal pesos first: what was paid against what it is worth today, like the
+ * chart. The dollar result, at the blue of each purchase, stays underneath.
+ */
+export function PortfolioSummaryBoxes({ summary, pesos }: { summary: PortfolioSummary; pesos: PortfolioSummary }) {
   return (
     <div className={s.summary}>
       <Box tone="grey" className={s.stat}>
         <span className={s.statLabel}>Invertido hoy</span>
-        <Money className={s.statValue} value={ars(summary.costUsd)} currency="ARS" />
+        <Money className={s.statValue} value={pesos.costUsd} currency="ARS" />
         <Money className={s.statSub} value={summary.costUsd} currency="USD" decimals={0} />
       </Box>
-      <Box tone={summary.unrealizedUsd >= 0 ? "up" : "down"} className={s.stat}>
+      <Box tone={pesos.unrealizedUsd >= 0 ? "up" : "down"} className={s.stat}>
         <span className={s.statLabel}>Resultado sin realizar</span>
-        <Money className={s.statValue} value={ars(summary.unrealizedUsd)} currency="ARS" signed />
+        <Money className={s.statValue} value={pesos.unrealizedUsd} currency="ARS" signed />
         <span className={s.statSub}>
-          <Money value={summary.unrealizedUsd} currency="USD" decimals={0} signed /> <Delta value={summary.unrealizedPct} />
+          En dólares: <Money value={summary.unrealizedUsd} currency="USD" decimals={0} signed /> <Delta value={summary.unrealizedPct} />
         </span>
-        {nominal && (
-          <span className={s.statSub}>
-            Sin contar la suba del dólar: <Money value={nominal.unrealizedArs} currency="ARS" decimals={0} signed /> <Delta value={nominal.unrealizedPct} />
-          </span>
-        )}
       </Box>
       <Box tone="grey" className={s.stat}>
         <span className={s.statLabel}>Resultado realizado</span>
-        <Money className={s.statValue} value={ars(summary.realizedUsd)} currency="ARS" signed />
+        <Money className={s.statValue} value={pesos.realizedUsd} currency="ARS" signed />
         <span className={s.statSub}>
           <Money value={summary.realizedUsd} currency="USD" decimals={0} signed /> · por ventas
         </span>
@@ -51,18 +39,23 @@ export function PortfolioSummaryBoxes({
 
 export function PositionCards({
   positions,
-  pesoResults,
+  pesos,
   manual,
   manualAvailable,
 }: {
   positions: Position[];
-  /** Nominal peso results of what was traded only in pesos, by position key. */
-  pesoResults: Map<string, PesoResult>;
+  pesos: PesoBook;
   manual: Map<string, { price: number; currency: string }>;
   manualAvailable: boolean;
 }) {
   const open = positions.filter((p) => !p.closed);
   const closed = positions.filter((p) => p.closed);
+  // Each position in the currency it is traded in. The dollar book is the base;
+  // the peso one has the same positions with pesos in its amounts.
+  const inOwn = (p: Position) => {
+    const own = pesos.traded.has(p.key) ? pesos.positions.get(p.key) : undefined;
+    return own ? { own, currency: "ARS" as const } : { own: p, currency: "USD" as const };
+  };
   const units = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: n < 1 ? 8 : 4 });
 
   return (
@@ -72,7 +65,10 @@ export function PositionCards({
       ) : (
         <div className={s.positions}>
           {open.map((p, index) => {
-            const pesos = pesoResults.get(p.key);
+            const { own, currency } = inOwn(p);
+            const inPesos = currency === "ARS";
+            // Prices per unit: two decimals, and more for a dollar price under 10.
+            const unit = (n: number) => (!inPesos && n < 10 ? 4 : 2);
             return (
             <article key={p.key} className={s.position} style={{ "--i": Math.min(index, 8) } as React.CSSProperties}>
               <div className={s.posHead}>
@@ -86,22 +82,22 @@ export function PositionCards({
                 <div className={s.barFill} style={{ width: `${Math.max(2, p.weight)}%` }} />
               </div>
               <div className={s.posValue}>
-                {p.valueUsd !== null ? (
-                  <Money className={s.posFigure} value={p.valueUsd} currency="USD" decimals={p.valueUsd < 100 ? 2 : 0} />
+                {own.valueUsd !== null ? (
+                  <Money className={s.posFigure} value={own.valueUsd} currency={currency} decimals={own.valueUsd < 100 ? 2 : 0} />
                 ) : (
                   <span className={s.posFigure}>Sin precio</span>
                 )}
-                {p.unrealizedUsd !== null && (
+                {own.unrealizedUsd !== null && (
                   <span>
-                    <Money value={p.unrealizedUsd} currency="USD" decimals={0} signed /> <Delta value={p.unrealizedPct} />
+                    <Money value={own.unrealizedUsd} currency={currency} decimals={0} signed /> <Delta value={own.unrealizedPct} />
                   </span>
                 )}
               </div>
-              {pesos && pesos.unrealizedArs !== null && (
-                <div className={s.posPesos}>
-                  <span>Resultado en pesos</span>
+              {inPesos && p.unrealizedUsd !== null && (
+                <div className={s.posOther}>
+                  <span>En dólares</span>
                   <span>
-                    <Money value={pesos.unrealizedArs} currency="ARS" decimals={0} signed /> <Delta value={pesos.unrealizedPct} />
+                    <Money value={p.unrealizedUsd} currency="USD" decimals={0} signed /> <Delta value={p.unrealizedPct} />
                   </span>
                 </div>
               )}
@@ -113,22 +109,22 @@ export function PositionCards({
                 <div className={s.fact}>
                   <dt>Invertido</dt>
                   <dd>
-                    <Money value={p.costUsd} currency="USD" decimals={0} />
+                    <Money value={own.costUsd} currency={currency} decimals={0} />
                   </dd>
                 </div>
                 <div className={s.fact}>
                   <dt>Costo promedio</dt>
-                  <dd>{p.avgCostUsd !== null ? <Money value={p.avgCostUsd} currency="USD" decimals={p.avgCostUsd < 10 ? 4 : 2} /> : "—"}</dd>
+                  <dd>{own.avgCostUsd !== null ? <Money value={own.avgCostUsd} currency={currency} decimals={unit(own.avgCostUsd)} /> : "—"}</dd>
                 </div>
                 <div className={s.fact}>
                   <dt>Precio actual</dt>
-                  <dd>{p.priceUsd !== null ? <Money value={p.priceUsd} currency="USD" decimals={p.priceUsd < 10 ? 4 : 2} /> : "—"}</dd>
+                  <dd>{own.priceUsd !== null ? <Money value={own.priceUsd} currency={currency} decimals={unit(own.priceUsd)} /> : "—"}</dd>
                 </div>
-                {p.realizedUsd !== 0 && (
+                {own.realizedUsd !== 0 && (
                   <div className={s.fact}>
                     <dt>Realizado</dt>
                     <dd>
-                      <Money value={p.realizedUsd} currency="USD" decimals={0} signed />
+                      <Money value={own.realizedUsd} currency={currency} decimals={0} signed />
                     </dd>
                   </div>
                 )}
@@ -149,14 +145,17 @@ export function PositionCards({
         <>
           <p className={s.closedTitle}>Posiciones cerradas</p>
           <ul className={s.closed}>
-            {closed.map((p) => (
-              <li key={p.key} className={s.closedRow}>
-                <span>{p.asset}</span>
-                <span>
-                  Realizado <Money value={p.realizedUsd} currency="USD" decimals={0} signed />
-                </span>
-              </li>
-            ))}
+            {closed.map((p) => {
+              const { own, currency } = inOwn(p);
+              return (
+                <li key={p.key} className={s.closedRow}>
+                  <span>{p.asset}</span>
+                  <span>
+                    Realizado <Money value={own.realizedUsd} currency={currency} decimals={0} signed />
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}

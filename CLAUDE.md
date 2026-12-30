@@ -83,7 +83,7 @@ const ok = await run((supabase, userId) => supabase.from("expenses").insert({ ..
 An inline script in `src/app/layout.tsx` runs before first paint and sets the attribute from localStorage:
 
 - `data-money="hidden"` (`platita-show-money`): `Money` always renders the value **and** a mask, and CSS shows one of them. Amounts therefore render in Server Components, with no context and no flash. **Every displayed amount goes through `<Money>`.**
-- **Charts are in pesos only.** The user asked to drop the ARS/USD switch. The compute layer still returns both series, but the charts draw `ars`. Key figures keep their dollar value as a secondary line. The investments page leads in pesos too, at today's blue. Position cards stay in USD, because unit costs and prices are dollar quotes. **Trading is always in USD and never shows pesos** (user rule): its hero, summary and running-result chart use `currency="USD"` on `LineChart` / `ChartTable`. The running result is coloured by sign: the hero (`Hero bySign`) is green with + or red with −, and the chart line and wash (`LineSeries.bySign`) are green above zero and red below. A hard-stop gradient splits them exactly at the zero line, and the wash fills to zero.
+- **Charts are in pesos only.** The user asked to drop the ARS/USD switch. The compute layer still returns both series, but the charts draw `ars`. Key figures keep their dollar value as a secondary line. The investments page leads in **nominal pesos** (what was paid against what it is worth), and each position is shown in the currency it is traded in: pesos for CEDEARs and peso funds, dollars for a dollar fund or crypto (user request, 2026-12-30). **Trading is always in USD and never shows pesos** (user rule): its hero, summary and running-result chart use `currency="USD"` on `LineChart` / `ChartTable`. The running result is coloured by sign: the hero (`Hero bySign`) is green with + or red with −, and the chart line and wash (`LineSeries.bySign`) are green above zero and red below. A hard-stop gradient splits them exactly at the zero line, and the wash fills to zero.
 
 ### Charts (`src/components/charts`)
 
@@ -135,7 +135,8 @@ What the money earned beyond what was saved into it, in **dollars** (each close 
   3. ArgentinaDatos (`src/lib/api/funds.ts`) for mutual funds (`asset_type = 'fund'`, migration 007). The asset is the fund's **full name with its class** ("SBS Acciones Argentina - Clase A"), because each class has its own value; the URL slug comes from it. `valorCuotaparte` is per **1,000 shares** and arrives one or more business days late. Don't use the `/fondos` list: it is 31 MB.
   4. Binance (`src/lib/api/crypto-prices.ts`, any `<ASSET>USDT` pair).
 - History: Binance monthly klines, data912 `/historical/*` and ArgentinaDatos `/fondos/{slug}/historico`. data912 has no history for some CEDEARs it quotes live (NU, SPCX, IBIT, ANT, SHOP, PETR3, IVE), and it does not adjust for ratio changes (SPY went 3 to 1 on 2026-05-29).
-- **Nominal peso results** (`buildPesoResults`, `sumPesoResults`): positions traded only in pesos also show their result in pesos, the figure the bank shows. The main result stays in dollars at the blue of each date, so the two can have opposite signs. Costs include commissions; Brubank's own figure leaves them out.
+- **Two books, dollars and pesos.** `buildPositions` runs in USD at the blue of each date, and `buildPesoBook` runs it again in nominal pesos (its `…Usd` fields then hold pesos). The hero, the summary and the cards of assets traded only in pesos (`traded`) lead with the peso book, like the bank and like the chart; the dollar result goes underneath. The two can have opposite signs when the blue rises faster than the asset. Costs include commissions; Brubank's own figure leaves them out.
+- **Interest accounts** (`yield_accounts`, migration 008): the "Cuentas que rinden" section of the investments page (`YieldAccounts.tsx`, pure logic in `src/lib/utils/yield-accounts.ts`). Balance, interest earned and nominal rate, typed by hand. Never a percentage over what was invested, because money goes in and out daily. They don't add to the portfolio value (the patrimony closes already hold them) and are not in the export. `readBalance` accepts both `123.456,78` and Lemon's `1,234,567.92`. The section hides while the table is missing.
 
 ### Trading
 
@@ -162,13 +163,14 @@ The Trading page shows the result of **today, this week and this month** togethe
 
 ### Database Schema
 
-Nine tables, all under RLS:
+Ten tables, all under RLS:
 
 - **platforms** — accounts (`bank`, `crypto_exchange`, `investment_broker`, `cash`, `other`). Archive with `is_active`.
 - **expense_categories** — the editable list. Deliberately **not** a foreign key: `expenses.category` is free text so renames never rewrite history. Read through `resolveCategories()`, which falls back to `EXPENSE_CATEGORIES`.
 - **expenses**, **incomes** — movements with currency and optional platform.
 - **investments** — buys and sells (`side`).
 - **asset_prices** — manual price per user and asset (`unique(user_id, asset)`, asset stored upper-case).
+- **yield_accounts** — accounts that pay interest: balance, earned, rate (migration 008).
 - **trades** — the trading book. `source`/`external_id` mark imported rows (migration 005).
 - **exchange_connections** — one BingX key per user. The secret is in Vault (`secret_id`, never selected), and the browser only sees the key's last 4 characters. Rows are created only by `bingx_save_key`.
 - **patrimony_snapshots** + **patrimony_snapshot_items** — monthly closes. Items have no `user_id`; their policies go through the parent.
@@ -183,7 +185,7 @@ Migrations live in `supabase/migrations/` and are applied with `psql` (or the SQ
 - adds the missing FK indexes (`snapshot_id` had none);
 - adds `investments.side` and `asset_prices`.
 
-`007_fund_asset_type.sql` (applied 2026-12-30) lets `investments.asset_type` be `fund`.
+`007_fund_asset_type.sql` (applied 2026-12-30) lets `investments.asset_type` be `fund`. `008_yield_accounts.sql` (applied 2026-12-30) adds the interest accounts.
 
 `005_exchange_connections.sql` and `006_exchange_vault.sql` (both applied 2026-11-21) add `exchange_connections`, `trades.source`/`external_id`, the Vault functions and the column grants. Run SQL with `npx supabase@3.2.0 db query --remote=jbswqjpiodczpiisfrit`: the linked project in `supabase/.temp` is still the old us-west-2 one. `--read-only` runs as a read-only role, so writes and DDL go without it, with `--yes`.
 

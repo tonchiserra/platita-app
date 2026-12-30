@@ -18,10 +18,18 @@
 ## Decisiones
 
 - **Tipo de activo `fund`.** El activo se guarda con el nombre completo y la clase («SBS Acciones Argentina - Clase A»), porque cada clase tiene otro valor. El slug sale del nombre. Las unidades son cuotapartes.
-- **Resultado en pesos por posición.** La cartera sigue en dólares al blue de cada fecha. Las posiciones compradas solo en pesos muestran además el resultado en pesos nominales, que es el que informa el banco.
+- **Cada posición en su moneda.** Lo que se compra solo en pesos (CEDEARs, SBS Acciones) se muestra en pesos nominales, como en el banco, y el resultado en dólares al blue de cada compra queda abajo. El fondo en dólares se muestra en dólares. El valor de la cartera y el resumen también van primero en pesos nominales, igual que el gráfico.
 - **Comisiones incluidas.** El costo es lo que se pagó. Brubank calcula su rendimiento sin la comisión (cerca de 0,9 %), así que Platita da un poco menos.
 
 ## Fuera de alcance
 
 - Cambios de ratio de CEDEARs: ninguno afecta a las tenencias cargadas (SPY cambió en mayo de 2026, después de la venta). Si uno toca una posición abierta, hay que ajustar las unidades.
-- Cuentas que rinden (Lemon pesos, Lemon USDT, Cuenta Max): el saldo entra y sale todo el tiempo y un % sobre lo invertido engaña. Se define aparte.
+
+## Cuentas que rinden
+
+Los pesos y USDT de Lemon y la Cuenta Max van en su propia sección dentro de Inversiones, después de las posiciones.
+
+- **Sin porcentaje sobre lo invertido:** el saldo entra y sale todos los días. Se muestra saldo, ganado, TNA y lo que paga por mes a esa tasa.
+- **Carga a mano** (tabla `yield_accounts`, migración 008): se actualiza cuando uno quiere, por ejemplo con el cierre del mes. El formulario acepta montos como los escribe Brubank (`123.456,78`) y como los escribe Lemon (`1,234,567.92`).
+- **No suman al valor de la cartera**, que compara contra un costo. En el patrimonio ya están, dentro de los cierres.
+- No entran en la exportación de datos, igual que los precios manuales.

@@ -54,7 +54,7 @@ export function OperationList({
               <Badge tone={op.side === "sell" ? "dark" : "neutral"}>{op.side === "sell" ? "Venta" : "Compra"}</Badge>
               <span className={s.opMain}>
                 <span className={s.opTitle}>
-                  {op.asset} <span className="muted">· {formatNumber(op.units, op.units < 1 ? 6 : 2)} u.</span>
+                  {op.asset} <span className="muted">· {formatNumber(op.units, Number.isInteger(op.units) ? 0 : op.units < 1 ? 6 : 2)} u.</span>
                 </span>
                 <span className={s.opMeta}>
                   {formatDayMonth(op.date)} {op.date.slice(0, 4)} · a <Money value={op.price_per_unit} currency={op.currency as Currency} decimals={op.price_per_unit < 10 ? 4 : 2} />

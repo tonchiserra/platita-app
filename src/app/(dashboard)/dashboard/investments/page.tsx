@@ -5,7 +5,8 @@ import { Hero } from "@/components/dashboard/Hero";
 import { ChartCard, ChartTable, Legend, LineChart, chartVars } from "@/components/charts/Charts";
 import { NewOperationButton, OperationList } from "@/components/investments/PortfolioClient";
 import { PortfolioSummaryBoxes, PositionCards } from "@/components/investments/Positions";
-import { getPlatforms, hasSidesColumn } from "@/lib/data";
+import { YieldAccounts } from "@/components/investments/YieldAccounts";
+import { getPlatforms, getYieldAccounts, hasSidesColumn } from "@/lib/data";
 import { getPerformance, getPortfolio } from "@/lib/compute/portfolio";
 import { currentMonthKey } from "@/lib/utils/format";
 import s from "@/components/investments/investments.module.css";
@@ -24,15 +25,15 @@ export default function InvestmentsPage() {
 }
 
 async function PortfolioContent() {
-  const [{ ops, positions, summary, pesoResults, manualByKey, manualAvailable, conv }, platforms, canSell] = await Promise.all([
+  const [{ ops, positions, summary, pesos, manualByKey, manualAvailable, conv }, platforms, canSell, yieldAccounts] = await Promise.all([
     getPortfolio(),
     getPlatforms(),
     hasSidesColumn(),
+    getYieldAccounts(),
   ]);
   const platformOptions = platforms.filter((p) => p.is_active).map((p) => ({ id: p.id, name: p.name }));
   const known = positions.map((p) => ({ asset: p.asset, assetType: p.assetType, units: p.units }));
   const usdRate = conv.fx.usdRate;
-  const gainPct = summary.unrealizedPct;
 
   return (
     <>
@@ -50,12 +51,12 @@ async function PortfolioContent() {
           <Hero
             label="Valor de la cartera"
             usd={summary.valueUsd}
-            ars={usdRate > 0 ? summary.valueUsd * usdRate : null}
-            change={gainPct}
+            ars={usdRate > 0 ? pesos.summary.valueUsd : null}
+            change={usdRate > 0 ? pesos.summary.unrealizedPct : summary.unrealizedPct}
             changeLabel="sobre lo invertido"
             meta={summary.unpricedAssets.length > 0 ? `Sin precio, valuados al costo: ${summary.unpricedAssets.join(", ")}.` : undefined}
           />
-          <PortfolioSummaryBoxes summary={summary} pesoResults={pesoResults} usdRate={usdRate} />
+          <PortfolioSummaryBoxes summary={summary} pesos={pesos.summary} />
         </div>
       )}
 
@@ -66,8 +67,10 @@ async function PortfolioContent() {
       )}
 
       {ops.length > 0 && (
-        <PositionCards positions={positions} pesoResults={pesoResults} manual={new Map([...manualByKey].map(([k, r]) => [k, { price: r.price, currency: r.currency }]))} manualAvailable={manualAvailable} />
+        <PositionCards positions={positions} pesos={pesos} manual={new Map([...manualByKey].map(([k, r]) => [k, { price: r.price, currency: r.currency }]))} manualAvailable={manualAvailable} />
       )}
+
+      {yieldAccounts.available && <YieldAccounts accounts={yieldAccounts.rows} platforms={platformOptions} usdRate={usdRate} />}
 
       <Section label="Operaciones" title="Compras y ventas" aside={<NewOperationButton platforms={platformOptions} assets={known} canSell={canSell} />}>
         <OperationList

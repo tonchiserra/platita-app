@@ -83,6 +83,8 @@
 }
 .posName {
   display: flex;
+  /* A long fund name takes the line and its badge goes under it. */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-8);
   min-width: 0;
@@ -115,7 +117,7 @@
   font-size: var(--fs-28);
   line-height: 1;
 }
-.posPesos {
+.posOther {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -123,8 +125,12 @@
   flex-wrap: wrap;
   font-size: var(--fs-13);
 }
-.posPesos > :first-child {
+.posOther > :first-child {
   color: var(--text-2);
+}
+/* An amount never splits from its currency sign. */
+.yieldTotal > span {
+  white-space: nowrap;
 }
 .bar {
   height: 4px;
@@ -171,6 +177,7 @@
 }
 .posFoot {
   display: flex;
+  margin-top: auto;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8);

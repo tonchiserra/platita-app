@@ -1,5 +1,5 @@
 import { fundMonthlyCloses, fundSlug, parseFundQuote } from "@/lib/api/funds";
-import { buildPesoResults, sumPesoResults, type Operation } from "@/lib/utils/portfolio";
+import { buildPesoBook, buildPositions, type Operation } from "@/lib/utils/portfolio";
 
 let pass = 0, fail = 0;
 const check = (n: string, c: boolean, x = "") => {
@@ -38,7 +38,7 @@ section("cierres mensuales");
   check("no rows is null", fundMonthlyCloses({}, "2026-01") === null);
 }
 
-section("resultado en pesos");
+section("cartera en pesos");
 {
   const op = (asset: string, side: "buy" | "sell", units: number, total: number, currency: string): Operation =>
     ({ date: "2026-01-10", asset, asset_type: "cedear", side, units, total_amount: total, currency });
@@ -48,19 +48,25 @@ section("resultado en pesos");
     op("TSLA", "sell", 1, 60_000, "ARS"),
     op("QQQ", "buy", 1, 50_000, "ARS"),
     op("qqq", "buy", 1, 30, "USD"),
+    op("FONDO", "buy", 10, 100, "USD"),
     op("NU", "buy", 1, 10_000, "ARS"),
   ];
-  const r = buildPesoResults(ops, { TSLA: { usd: 40, source: "market" }, QQQ: { usd: 35, source: "market" } }, 1500);
-  const tsla = r.get("TSLA");
-  check("cost is what was paid, in pesos", near(tsla?.costArs, 150_000));
-  check("result at today's peso price", near(tsla?.unrealizedArs, 3 * 60_000 - 150_000));
+  // The blue was 1000 that day and is 1500 today.
+  const toArs = (o: Operation) => (o.currency === "USD" ? o.total_amount * 1000 : o.total_amount);
+  const toUsd = (o: Operation) => (o.currency === "ARS" ? o.total_amount / 1000 : o.total_amount);
+  const prices = { TSLA: { usd: 40, source: "market" as const }, FONDO: { usd: 11, source: "fund" as const } };
+  const book = buildPesoBook(ops, toArs, prices, 1500);
+  const tsla = book.positions.get("TSLA");
+  check("cost is what was paid, in pesos", near(tsla?.costUsd, 150_000));
+  check("result at today's peso price", near(tsla?.unrealizedUsd, 3 * 60_000 - 150_000));
   check("percent over cost", near(tsla?.unrealizedPct, 20));
-  check("realized in pesos", near(tsla?.realizedArs, 10_000));
-  check("anything touched in dollars is left out", !r.has("QQQ"));
-  check("the total adds only priced positions", near(sumPesoResults(r)?.unrealizedArs, 30_000) && near(sumPesoResults(r)?.unrealizedPct, 20));
-  check("nothing priced, no total", sumPesoResults(new Map()) === null);
-  check("no price, no result", r.get("NU")?.unrealizedArs === null);
-  check("no blue rate, no result", buildPesoResults(ops, { TSLA: { usd: 40, source: "market" } }, 0).get("TSLA")?.unrealizedArs === null);
+  check("realized in pesos", near(tsla?.realizedUsd, 10_000));
+  check("only what was always paid in pesos is a peso position", [...book.traded].sort().join() === "NU,TSLA");
+  check("a dollar purchase enters at the blue of its date", near(book.positions.get("FONDO")?.costUsd, 100_000));
+  check("no price, no result", book.positions.get("NU")?.unrealizedUsd === null);
+  check("no blue rate, no result", buildPesoBook(ops, toArs, prices, 0).positions.get("TSLA")?.unrealizedUsd === null);
+  const dollars = buildPositions(ops, toUsd, prices).positions.find((p) => p.key === "TSLA");
+  check("the same position can win in pesos and lose in dollars", (tsla?.unrealizedUsd ?? 0) > 0 && (dollars?.unrealizedUsd ?? 0) < 0);
 }
 
 console.log(`\n${pass} ok, ${fail} fail`);

@@ -4,13 +4,13 @@ import { getCryptoMonthlyCloses, getCryptoPriceMap } from "@/lib/api/crypto-pric
 import { getFundMonthlyCloses, getFundQuotes } from "@/lib/api/funds";
 import { getMarketMonthlyCloses, getMarketQuotes } from "@/lib/api/market";
 import { getAssetPrices, getConverter, getInvestments, type InvestmentRow } from "@/lib/data";
-import { assetKey, buildPerformance, buildPesoResults, buildPositions, type CurrentPrice, type Operation } from "@/lib/utils/portfolio";
+import { assetKey, buildPerformance, buildPesoBook, buildPositions, type CurrentPrice, type Operation } from "@/lib/utils/portfolio";
 import { currentMonthKey, endOfMonth, monthRange } from "@/lib/utils/format";
 
 /**
  * The portfolio as the investments page shows it: every operation, live prices
  * from four sources (manual beats the automatic ones), positions and their
- * results in USD. Cached per request so the page's sections share it.
+ * results in USD and in nominal pesos. Cached per request so the page's sections share it.
  */
 export const getPortfolio = cache(async () => {
   const [ops, conv, manual] = await Promise.all([getInvestments(), getConverter(), getAssetPrices()]);
@@ -52,8 +52,9 @@ export const getPortfolio = cache(async () => {
   }
 
   const { positions, summary } = buildPositions(ops, toUsd, prices);
-  const pesoResults = buildPesoResults(ops, prices, conv.fx.usdRate);
-  return { ops, positions, summary, pesoResults, prices, quoteCurrency, manualByKey, manualAvailable: manual.available, conv, assets };
+  const toArs = (op: Operation) => conv.toArs({ amount: op.total_amount, currency: op.currency, date: op.date });
+  const pesos = buildPesoBook(ops, toArs, prices, conv.fx.usdRate);
+  return { ops, positions, summary, pesos, prices, quoteCurrency, manualByKey, manualAvailable: manual.available, conv, assets };
 });
 
 export interface PerformanceSeries {
