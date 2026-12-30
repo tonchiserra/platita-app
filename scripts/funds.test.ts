@@ -1,4 +1,5 @@
 import { fundMonthlyCloses, fundSlug, parseFundQuote } from "@/lib/api/funds";
+import { splitFundClass } from "@/lib/utils/fund-name";
 import { buildPesoBook, buildPositions, type Operation } from "@/lib/utils/portfolio";
 
 let pass = 0, fail = 0;
@@ -36,6 +37,14 @@ section("cierres mensuales");
   check("last value of the month, whatever the order", closes?.get("2026-01") === 2 && closes?.get("2026-02") === 3);
   check("earlier months are left out", closes?.has("2025-12") === false);
   check("no rows is null", fundMonthlyCloses({}, "2026-01") === null);
+}
+
+section("nombre y clase");
+{
+  const split = splitFundClass("SBS Acciones Argentina - Clase A");
+  check("the class goes apart", split.name === "SBS Acciones Argentina" && split.share === "Clase A");
+  check("a dash inside the name stays", splitFundClass("Fondo A - B - Clase C").name === "Fondo A - B");
+  check("a name without a class is kept whole", splitFundClass("Fondo Uno").name === "Fondo Uno" && splitFundClass("Fondo Uno").share === null);
 }
 
 section("cartera en pesos");

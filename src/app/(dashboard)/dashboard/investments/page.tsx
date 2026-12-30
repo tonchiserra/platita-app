@@ -53,7 +53,7 @@ async function PortfolioContent() {
             usd={summary.valueUsd}
             ars={usdRate > 0 ? pesos.summary.valueUsd : null}
             change={usdRate > 0 ? pesos.summary.unrealizedPct : summary.unrealizedPct}
-            changeLabel="sobre lo invertido"
+            changeLabel="sobre lo que pagaste"
             meta={summary.unpricedAssets.length > 0 ? `Sin precio, valuados al costo: ${summary.unpricedAssets.join(", ")}.` : undefined}
           />
           <PortfolioSummaryBoxes summary={summary} pesos={pesos.summary} />

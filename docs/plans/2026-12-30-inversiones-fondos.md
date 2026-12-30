@@ -19,6 +19,8 @@
 
 - **Tipo de activo `fund`.** El activo se guarda con el nombre completo y la clase («SBS Acciones Argentina - Clase A»), porque cada clase tiene otro valor. El slug sale del nombre. Las unidades son cuotapartes.
 - **Cada posición en su moneda.** Lo que se compra solo en pesos (CEDEARs, SBS Acciones) se muestra en pesos nominales, como en el banco, y el resultado en dólares al blue de cada compra queda abajo. El fondo en dólares se muestra en dólares. El valor de la cartera y el resumen también van primero en pesos nominales, igual que el gráfico.
+- **Tarjetas de posiciones.** Cerradas muestran cuánto vale y cuánto se gana (en pesos, en dólares y hoy). Al tocarlas se abre el resto: lo pagado, el promedio por unidad, el precio, lo ganado en ventas, la fuente y el precio manual. Una posición sin precio aparece abierta.
+- **Palabras simples.** «Vas ganando», «Pagaste» y «Ya ganaste» en lugar de «resultado sin realizar», «invertido» y «resultado realizado».
 - **Comisiones incluidas.** El costo es lo que se pagó. Brubank calcula su rendimiento sin la comisión (cerca de 0,9 %), así que Platita da un poco menos.
 
 ## Fuera de alcance

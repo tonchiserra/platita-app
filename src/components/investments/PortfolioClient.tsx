@@ -145,7 +145,7 @@ export function PriceButton({
 
   return (
     <>
-      <Button variant={current || quoted ? "ghost" : "secondary"} size="sm" onClick={() => setOpen(true)}>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
         {current ? "Editar precio" : quoted ? "Precio manual" : "Cargar precio"}
       </Button>
       <Sheet open={open} onClose={() => setOpen(false)} title={`Precio de ${asset}`} narrow>

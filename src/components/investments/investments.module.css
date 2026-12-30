@@ -57,7 +57,9 @@
 /* ---------- Positions ---------- */
 .positions {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  /* An open card grows alone; its neighbours keep their height. */
+  align-items: start;
   gap: var(--space-12);
 }
 .position {
@@ -104,52 +106,144 @@
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
-.posValue {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-8);
-  flex-wrap: wrap;
-}
 .posFigure {
   font-family: var(--font-cifra);
   font-weight: var(--fw-cifra);
   font-size: var(--fs-28);
   line-height: 1;
 }
-.posOther {
+/* Closed: what it is worth and whether it wins. The whole face is the button. */
+.posCard {
+  border-radius: var(--radius-card);
+  background: var(--block);
+  transition: box-shadow var(--t-base), transform var(--t-base) var(--ease-out);
+  animation: rise 0.55s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@media (hover: hover) {
+  .posCard:hover {
+    box-shadow: var(--shadow-card-hover);
+    transform: translateY(-3px);
+  }
+}
+.posSummary {
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
+  padding: var(--space-16);
+  border-radius: var(--radius-card);
+  list-style: none;
+  cursor: pointer;
+  transition: background-color var(--t-rapida);
+}
+.posSummary::-webkit-details-marker {
+  display: none;
+}
+/* Inside the card, so it doesn't cross the line above the detail. */
+.posSummary:focus-visible {
+  outline-offset: -2px;
+}
+.posSummary:active {
+  background: var(--block-strong);
+}
+.posTop,
+.posMeta,
+.posLine {
+  display: flex;
   justify-content: space-between;
-  gap: var(--space-8);
+  gap: var(--space-4) var(--space-12);
+}
+.posTop {
+  align-items: flex-start;
+}
+.posChevron {
+  flex-shrink: 0;
+  color: var(--text-2);
+  transition: transform var(--t-base) var(--ease-out);
+}
+.posCard details[open] .posChevron {
+  transform: rotate(180deg);
+}
+.posMeta {
+  margin-top: var(--space-2);
   flex-wrap: wrap;
   font-size: var(--fs-13);
-}
-.posOther > :first-child {
   color: var(--text-2);
+}
+.posLine {
+  align-items: baseline;
+  flex-wrap: wrap;
+  /* Same height with or without the right-hand figure. */
+  min-height: 30px;
+  margin-top: var(--space-20);
+}
+.posLine + .posLine {
+  align-items: center;
+  margin-top: var(--space-10);
+}
+.posAside {
+  font-size: var(--fs-13);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.posResult {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--fs-15);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.posPill {
+  display: inline-flex;
+  padding: var(--space-4) var(--space-10);
+  border-radius: var(--radius-pill);
+  background: var(--block-strong);
+}
+.posPill > span {
+  font-size: var(--fs-14);
+  font-weight: 600;
+}
+.posResult[data-direction="up"] {
+  color: var(--up);
+}
+.posResult[data-direction="up"] .posPill {
+  background: var(--up-soft);
+}
+.posResult[data-direction="down"] {
+  color: var(--down);
+}
+.posResult[data-direction="down"] .posPill {
+  background: var(--down-soft);
+}
+.posDetail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  margin: 0 var(--space-16);
+  padding: var(--space-14) 0 var(--space-12);
+  border-top: 1px solid var(--border-strong);
+}
+.posRows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  font-size: var(--fs-14);
+}
+.posRows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.posRows dt {
+  color: var(--text-2);
+}
+.posRows dd {
+  font-weight: 500;
+  text-align: right;
 }
 /* An amount never splits from its currency sign. */
 .yieldTotal > span {
   white-space: nowrap;
-}
-.bar {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--border);
-  overflow: hidden;
-}
-.barFill {
-  height: 100%;
-  border-radius: 2px;
-  background: var(--accent);
-  transform-origin: left center;
-  animation: grow-x 0.9s var(--ease-out) both;
-  animation-delay: calc(0.2s + var(--i, 0) * 70ms);
-}
-@keyframes grow-x {
-  from {
-    transform: scaleX(0);
-  }
 }
 .facts {
   display: grid;
