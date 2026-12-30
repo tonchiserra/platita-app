@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Section, Skeleton } from "@/components/ui";
+import { Money, Section, Skeleton } from "@/components/ui";
 import { Icon } from "@/components/ui/Icon";
 import { Hero } from "@/components/dashboard/Hero";
 import { NewOperationButton, OperationList } from "@/components/investments/PortfolioClient";
@@ -9,6 +9,7 @@ import { YieldAccounts } from "@/components/investments/YieldAccounts";
 import { getPlatforms, getYieldAccounts, hasSidesColumn } from "@/lib/data";
 import { getPerformance, getPortfolio } from "@/lib/compute/portfolio";
 import { currentMonthKey } from "@/lib/utils/format";
+import { balanceInArs, yieldTotals } from "@/lib/utils/yield-accounts";
 import s from "@/components/investments/investments.module.css";
 
 export const metadata = { title: "Inversiones · Platita" };
@@ -35,6 +36,20 @@ async function PortfolioContent() {
   const known = positions.map((p) => ({ asset: p.asset, assetType: p.assetType, units: p.units }));
   const usdRate = conv.fx.usdRate;
 
+  // The portfolio is everything that is held: positions plus interest accounts.
+  const accountsArs = yieldTotals(yieldAccounts.rows, usdRate)?.balanceArs ?? 0;
+  const positionsArs = pesos.summary.valueUsd;
+  const totalArs = positionsArs + accountsArs;
+  const platformName = new Map(platforms.map((p) => [p.id, p.name]));
+  const accountParts =
+    accountsArs > 0
+      ? yieldAccounts.rows.map((a) => {
+          const platform = a.platform_id && platformName.get(a.platform_id);
+          return { key: `account-${a.id}`, label: platform ? `${a.name} · ${platform}` : a.name, value: balanceInArs(a, usdRate) };
+        })
+      : [];
+  const unpriced = summary.unpricedAssets.length > 0 && `Sin precio, valuados al costo: ${summary.unpricedAssets.join(", ")}.`;
+
   return (
     <>
       {!canSell && (
@@ -46,30 +61,36 @@ async function PortfolioContent() {
         </p>
       )}
 
-      {ops.length > 0 && (
+      {(ops.length > 0 || accountsArs > 0) && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <Hero
             label="Valor de la cartera"
-            usd={summary.valueUsd}
-            ars={usdRate > 0 ? pesos.summary.valueUsd : null}
-            change={usdRate > 0 ? pesos.summary.unrealizedPct : summary.unrealizedPct}
-            changeLabel="sobre lo que pagaste"
-            meta={summary.unpricedAssets.length > 0 ? `Sin precio, valuados al costo: ${summary.unpricedAssets.join(", ")}.` : undefined}
+            usd={summary.valueUsd + (usdRate > 0 ? accountsArs / usdRate : 0)}
+            ars={usdRate > 0 ? totalArs : null}
+            meta={
+              accountsArs > 0 && positionsArs > 0 ? (
+                <>
+                  <Money value={positionsArs} currency="ARS" /> en inversiones y <Money value={accountsArs} currency="ARS" /> en cuentas que rinden. {unpriced}
+                </>
+              ) : (
+                unpriced || undefined
+              )
+            }
           />
-          <PortfolioSummaryBoxes summary={summary} pesos={pesos.summary} />
+          <PortfolioSummaryBoxes summary={summary} pesos={pesos.summary} hasAccounts={accountsArs > 0} />
         </div>
       )}
 
-      <PortfolioDonut positions={positions} pesos={pesos} />
+      <PortfolioDonut positions={positions} pesos={pesos} accounts={accountParts} />
 
       {ops.length > 0 && (
         <Suspense fallback={<Skeleton height={340} />}>
-          <PerformanceChart />
+          <PerformanceChart withoutAccounts={accountsArs > 0} />
         </Suspense>
       )}
 
       {ops.length > 0 && (
-        <PositionCards positions={positions} pesos={pesos} manual={new Map([...manualByKey].map(([k, r]) => [k, { price: r.price, currency: r.currency }]))} manualAvailable={manualAvailable} />
+        <PositionCards positions={positions} pesos={pesos} share={totalArs > 0 ? positionsArs / totalArs : 1} manual={new Map([...manualByKey].map(([k, r]) => [k, { price: r.price, currency: r.currency }]))} manualAvailable={manualAvailable} />
       )}
 
       {yieldAccounts.available && <YieldAccounts accounts={yieldAccounts.rows} platforms={platformOptions} usdRate={usdRate} />}
@@ -86,7 +107,7 @@ async function PortfolioContent() {
   );
 }
 
-async function PerformanceChart() {
+async function PerformanceChart({ withoutAccounts }: { withoutAccounts: boolean }) {
   const perf = await getPerformance();
-  return perf && <PerformanceCard perf={perf} current={currentMonthKey()} />;
+  return perf && <PerformanceCard perf={perf} current={currentMonthKey()} withoutAccounts={withoutAccounts} />;
 }

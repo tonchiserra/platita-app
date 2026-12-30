@@ -16,7 +16,7 @@ const SOURCE_LABEL = { crypto: "Binance", market: "BYMA · data912", fund: "CAFC
  * chart. The dollar result, at the blue of each purchase, stays underneath.
  * Only what is held today: results of past sales are left out (user request).
  */
-export function PortfolioSummaryBoxes({ summary, pesos }: { summary: PortfolioSummary; pesos: PortfolioSummary }) {
+export function PortfolioSummaryBoxes({ summary, pesos, hasAccounts }: { summary: PortfolioSummary; pesos: PortfolioSummary; hasAccounts?: boolean }) {
   if (pesos.costUsd <= 0) return null;
   const winning = pesos.unrealizedUsd >= 0;
   return (
@@ -24,7 +24,9 @@ export function PortfolioSummaryBoxes({ summary, pesos }: { summary: PortfolioSu
       <Box tone={winning ? "up" : "down"} className={s.stat}>
         <span className={s.statLabel}>{winning ? "Vas ganando" : "Vas perdiendo"}</span>
         <Money className={s.statValue} value={pesos.unrealizedUsd} currency="ARS" signed />
-        <span className={s.statSub}>Si vendieras todo hoy</span>
+        <span className={s.statSub}>
+          <Delta value={pesos.unrealizedPct} /> si vendieras todo hoy
+        </span>
         <span className={s.statSub}>
           En dólares: <Money value={summary.unrealizedUsd} currency="USD" decimals={0} signed /> <Delta value={summary.unrealizedPct} />
         </span>
@@ -32,7 +34,7 @@ export function PortfolioSummaryBoxes({ summary, pesos }: { summary: PortfolioSu
       <Box tone="grey" className={s.stat}>
         <span className={s.statLabel}>Pagaste</span>
         <Money className={s.statValue} value={pesos.costUsd} currency="ARS" />
-        <span className={s.statSub}>Por lo que tenés hoy</span>
+        <span className={s.statSub}>{hasAccounts ? "Por tus inversiones, sin contar las cuentas" : "Por lo que tenés hoy"}</span>
         <span className={s.statSub}>
           En dólares: <Money value={summary.costUsd} currency="USD" decimals={0} />
         </span>
@@ -44,11 +46,20 @@ export function PortfolioSummaryBoxes({ summary, pesos }: { summary: PortfolioSu
 const splitName = (p: Position) => (p.assetType === "fund" ? splitFundClass(p.asset) : { name: p.asset, share: null });
 
 /**
- * How today's portfolio is shared out, in pesos. Colours go by size, because
+ * How today's portfolio is shared out, in pesos, interest accounts included. Colours go by size, because
  * the palette is only safe for colour blindness between neighbouring slots;
  * from the seventh holding on they share the neutral one.
  */
-export function PortfolioDonut({ positions, pesos }: { positions: Position[]; pesos: PesoBook }) {
+export function PortfolioDonut({
+  positions,
+  pesos,
+  accounts = [],
+}: {
+  positions: Position[];
+  pesos: PesoBook;
+  /** Interest accounts, already in pesos. */
+  accounts?: { key: string; label: string; value: number }[];
+}) {
   const parts = positions
     .filter((p) => !p.closed)
     .map((p) => {
@@ -56,13 +67,14 @@ export function PortfolioDonut({ positions, pesos }: { positions: Position[]; pe
       // Without a price it counts at cost, like in the portfolio's value.
       return { key: p.key, label: splitName(p).name, value: own?.valueUsd ?? own?.costUsd ?? 0 };
     })
+    .concat(accounts)
     .sort((a, b) => b.value - a.value)
     .map((x, i) => ({ ...x, color: chartVars.slots[Math.min(i, 6)] }));
   // One holding is the whole: there is nothing to compare.
   if (parts.length < 2) return null;
   return (
-    <ChartCard title="Cómo se reparte" subtitle="Cuánto pesa cada inversión en tu cartera, a su valor de hoy.">
-      <Donut parts={parts} label="Cartera de hoy por inversión" listLabel="Inversiones de mayor a menor" empty="Sin inversiones." />
+    <ChartCard title="Cómo se reparte" subtitle="Cuánto pesa cada parte de tu cartera, a su valor de hoy.">
+      <Donut parts={parts} label="Cartera de hoy, parte por parte" listLabel="Partes de la cartera, de mayor a menor" empty="Sin inversiones." />
     </ChartCard>
   );
 }
@@ -82,6 +94,7 @@ function PositionCard({
   position: p,
   own,
   currency,
+  weight,
   index,
   manual,
   manualAvailable,
@@ -91,6 +104,8 @@ function PositionCard({
   /** The same position in the currency it is traded in. */
   own: Position;
   currency: "ARS" | "USD";
+  /** Share of the whole portfolio, 0–100. */
+  weight: number;
   index: number;
   manual: ManualPrice | null;
   manualAvailable: boolean;
@@ -115,7 +130,7 @@ function PositionCard({
               {assetTypeLabel(p.assetType)}
               {share && <> · {share}</>} · {formatUnits(p.units)} u.
             </span>
-            <span>{formatPercent(p.weight, { signed: false, decimals: p.weight < 1 ? 1 : 0 })} de la cartera</span>
+            <span>{formatPercent(weight, { signed: false, decimals: weight < 1 ? 1 : 0 })} de la cartera</span>
           </span>
           <span className={s.posLine}>
             {own.valueUsd !== null ? (
@@ -199,11 +214,14 @@ function PositionCard({
 export function PositionCards({
   positions,
   pesos,
+  share = 1,
   manual,
   manualAvailable,
 }: {
   positions: Position[];
   pesos: PesoBook;
+  /** Part of the portfolio that is positions, 0–1; the rest is interest accounts. */
+  share?: number;
   manual: Map<string, ManualPrice>;
   manualAvailable: boolean;
 }) {
@@ -224,7 +242,7 @@ export function PositionCards({
           <p className="muted">Lo que gana o pierde cada una desde que la compraste.</p>
           <div className={s.positions}>
             {open.map((p, index) => (
-              <PositionCard key={p.key} position={p} {...inOwn(p)} index={index} manual={manual.get(p.key) ?? null} manualAvailable={manualAvailable} />
+              <PositionCard key={p.key} position={p} {...inOwn(p)} weight={p.weight * share} index={index} manual={manual.get(p.key) ?? null} manualAvailable={manualAvailable} />
             ))}
           </div>
         </>

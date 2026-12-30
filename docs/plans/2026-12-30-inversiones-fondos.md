@@ -37,5 +37,5 @@ Los pesos y USDT de Lemon y la Cuenta Max van en su propia sección dentro de In
 
 - **Sin porcentaje sobre lo invertido:** el saldo entra y sale todos los días. Se muestra saldo, ganado, TNA y lo que paga por mes a esa tasa.
 - **Carga a mano** (tabla `yield_accounts`, migración 008): se actualiza cuando uno quiere, por ejemplo con el cierre del mes. El formulario acepta montos como los escribe Brubank (`123.456,78`) y como los escribe Lemon (`1,234,567.92`).
-- **No suman al valor de la cartera**, que compara contra un costo. En el patrimonio ya están, dentro de los cierres.
+- **Suman al valor de la cartera**, a la torta y al porcentaje de cada posición. No entran en «Vas ganando» ni en «Pagaste», que comparan contra un costo, ni en el gráfico de rendimiento, porque solo se conoce su saldo de hoy. En el patrimonio ya están, dentro de los cierres.
 - No entran en la exportación de datos, igual que los precios manuales.

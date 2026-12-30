@@ -5,9 +5,10 @@ import type { PerformanceSeries } from "@/lib/compute/portfolio";
  * What the holdings of each month were worth, against what they had cost and
  * against having bought dollars instead. The chip hides the dollar line; it
  * starts on, because beating the dollar is the question the user asks.
+ * Interest accounts stay out: only their balance of today is known.
  * Amber is the dollarized line here and on Patrimonio.
  */
-export function PerformanceCard({ perf, current }: { perf: PerformanceSeries; current: string }) {
+export function PerformanceCard({ perf, current, withoutAccounts }: { perf: PerformanceSeries; current: string; withoutAccounts?: boolean }) {
   const notes = perf.atCost.map((c) => (c ? "Algún activo sin precio ese mes: va al costo" : undefined));
   const value: LineSeries = { key: "value", label: "Vale", color: chartVars.line, values: perf.value, area: true };
   const cost: LineSeries = { key: "cost", label: "Pagaste", color: chartVars.reference, values: perf.cost };
@@ -20,7 +21,7 @@ export function PerformanceCard({ perf, current }: { perf: PerformanceSeries; cu
   return (
     <ChartCard
       title="Rendimiento"
-      subtitle="Lo que valía tu cartera cada mes, contra lo que pagaste y contra haber comprado dólares."
+      subtitle="Lo que valían tus inversiones cada mes, contra lo que pagaste y contra haber comprado dólares."
       toggle={{ label: "vs. dolarizado", defaultOn: true }}
       legend={
         <>
@@ -42,7 +43,7 @@ export function PerformanceCard({ perf, current }: { perf: PerformanceSeries; cu
           ]}
         />
       }
-      note="Dolarizado: lo que pagaste en cada compra, pasado a dólares al blue de ese día y valuado al blue de cada mes."
+      note={`Dolarizado: lo que pagaste en cada compra, pasado a dólares al blue de ese día y valuado al blue de cada mes.${withoutAccounts ? " Las cuentas que rinden no están en este gráfico." : ""}`}
     >
       <ToggleView when="off">
         <LineChart months={perf.months} current={current} notes={notes} series={[value, cost]} />

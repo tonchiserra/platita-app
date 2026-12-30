@@ -1,4 +1,4 @@
-import { monthlyYield, readBalance, yieldTotals, type YieldAccount } from "@/lib/utils/yield-accounts";
+import { balanceInArs, monthlyYield, readBalance, yieldTotals, type YieldAccount } from "@/lib/utils/yield-accounts";
 
 let pass = 0, fail = 0;
 const check = (n: string, c: boolean, x = "") => {
@@ -12,6 +12,7 @@ const acc = (currency: "ARS" | "USD", balance: number, rate: number | null): Yie
 check("a month is a twelfth of the nominal rate", near(monthlyYield(acc("ARS", 1_200_000, 20)), 20_000));
 check("no rate, no estimate", monthlyYield(acc("ARS", 1000, null)) === null);
 
+check("a dollar balance counts at today's rate", balanceInArs(acc("USD", 10, null), 1500) === 15_000 && balanceInArs(acc("ARS", 10, null), 1500) === 10);
 const t = yieldTotals([acc("ARS", 1_200_000, 20), acc("USD", 1200, 10), acc("ARS", 5000, null)], 1500);
 check("balances add up in pesos", near(t?.balanceArs, 1_200_000 + 1_800_000 + 5000));
 check("so do the monthly yields", near(t?.monthlyArs, 20_000 + 15_000));

@@ -1,7 +1,8 @@
 /**
  * Accounts that pay interest. Pure and import-free, so it is testable on its
- * own. They are kept apart from the portfolio: money goes in and out daily, so
- * a percentage over "what was invested" would mean nothing.
+ * own. Their balance counts in the value of the portfolio, but not in its
+ * result: money goes in and out daily, so a percentage over "what was
+ * invested" would mean nothing.
  */
 
 export interface YieldAccount {
@@ -23,13 +24,16 @@ export function monthlyYield(account: Pick<YieldAccount, "balance" | "rate">): n
   return account.rate === null ? null : (account.balance * account.rate) / 100 / 12;
 }
 
+/** Today's balance in pesos. */
+export const balanceInArs = (account: Pick<YieldAccount, "balance" | "currency">, usdRate: number): number =>
+  account.currency === "USD" ? account.balance * usdRate : account.balance;
+
 /** Every account together, in pesos at `usdRate`. Null when dollars can't be converted. */
 export function yieldTotals(accounts: readonly YieldAccount[], usdRate: number): { balanceArs: number; monthlyArs: number } | null {
   if (!(usdRate > 0) && accounts.some((a) => a.currency === "USD")) return null;
-  const ars = (n: number, currency: string) => (currency === "USD" ? n * usdRate : n);
   return {
-    balanceArs: accounts.reduce((sum, a) => sum + ars(a.balance, a.currency), 0),
-    monthlyArs: accounts.reduce((sum, a) => sum + ars(monthlyYield(a) ?? 0, a.currency), 0),
+    balanceArs: accounts.reduce((sum, a) => sum + balanceInArs(a, usdRate), 0),
+    monthlyArs: accounts.reduce((sum, a) => sum + balanceInArs({ balance: monthlyYield(a) ?? 0, currency: a.currency }, usdRate), 0),
   };
 }
 

@@ -21,8 +21,8 @@ export function YieldAccounts({ accounts, platforms, usdRate }: { accounts: Yiel
         <>
           {totals && (
             <p className={`muted ${s.yieldTotal}`}>
-              En total <Money value={totals.balanceArs} currency="ARS" decimals={0} />, que rinden cerca de <Money value={totals.monthlyArs} currency="ARS" decimals={0} /> por mes. No
-              suman al valor de la cartera.
+              En total <Money value={totals.balanceArs} currency="ARS" decimals={0} />, que rinden cerca de <Money value={totals.monthlyArs} currency="ARS" decimals={0} /> por mes. Ya
+              están sumados en el valor de la cartera.
             </p>
           )}
           <div className={s.positions}>
