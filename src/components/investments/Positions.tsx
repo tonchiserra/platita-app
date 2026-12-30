@@ -1,7 +1,9 @@
 import { Box, Delta, Money, Section } from "@/components/ui";
 import { Icon } from "@/components/ui/Icon";
+import { ChartCard, chartVars } from "@/components/charts/Charts";
+import { Donut } from "@/components/charts/Donut";
 import { assetTypeLabel } from "@/lib/constants/labels";
-import { formatPercent } from "@/lib/utils/format";
+import { formatDayMonth, formatPercent } from "@/lib/utils/format";
 import { splitFundClass } from "@/lib/utils/fund-name";
 import type { PesoBook, PortfolioSummary, Position } from "@/lib/utils/portfolio";
 import { PriceButton } from "./PortfolioClient";
@@ -12,9 +14,10 @@ const SOURCE_LABEL = { crypto: "Binance", market: "BYMA · data912", fund: "CAFC
 /**
  * Nominal pesos first: what was paid against what it is worth today, like the
  * chart. The dollar result, at the blue of each purchase, stays underneath.
- * In plain words on purpose: "realizado / sin realizar" meant nothing to the user.
+ * Only what is held today: results of past sales are left out (user request).
  */
 export function PortfolioSummaryBoxes({ summary, pesos }: { summary: PortfolioSummary; pesos: PortfolioSummary }) {
+  if (pesos.costUsd <= 0) return null;
   const winning = pesos.unrealizedUsd >= 0;
   return (
     <div className={s.summary}>
@@ -34,17 +37,33 @@ export function PortfolioSummaryBoxes({ summary, pesos }: { summary: PortfolioSu
           En dólares: <Money value={summary.costUsd} currency="USD" decimals={0} />
         </span>
       </Box>
-      <Box tone="grey" className={s.stat}>
-        <span className={s.statLabel}>{pesos.realizedUsd >= 0 ? "Ya ganaste" : "Ya perdiste"}</span>
-        <Money className={s.statValue} value={pesos.realizedUsd} currency="ARS" signed={pesos.realizedUsd !== 0} />
-        <span className={s.statSub}>{pesos.realizedUsd !== 0 ? "Con lo que vendiste" : "Todavía no vendiste nada"}</span>
-        {summary.realizedUsd !== 0 && (
-          <span className={s.statSub}>
-            En dólares: <Money value={summary.realizedUsd} currency="USD" decimals={0} signed />
-          </span>
-        )}
-      </Box>
     </div>
+  );
+}
+
+const splitName = (p: Position) => (p.assetType === "fund" ? splitFundClass(p.asset) : { name: p.asset, share: null });
+
+/**
+ * How today's portfolio is shared out, in pesos. Colours go by size, because
+ * the palette is only safe for colour blindness between neighbouring slots;
+ * from the seventh holding on they share the neutral one.
+ */
+export function PortfolioDonut({ positions, pesos }: { positions: Position[]; pesos: PesoBook }) {
+  const parts = positions
+    .filter((p) => !p.closed)
+    .map((p) => {
+      const own = pesos.positions.get(p.key);
+      // Without a price it counts at cost, like in the portfolio's value.
+      return { key: p.key, label: splitName(p).name, value: own?.valueUsd ?? own?.costUsd ?? 0 };
+    })
+    .sort((a, b) => b.value - a.value)
+    .map((x, i) => ({ ...x, color: chartVars.slots[Math.min(i, 6)] }));
+  // One holding is the whole: there is nothing to compare.
+  if (parts.length < 2) return null;
+  return (
+    <ChartCard title="Cómo se reparte" subtitle="Cuánto pesa cada inversión en tu cartera, a su valor de hoy.">
+      <Donut parts={parts} label="Cartera de hoy por inversión" listLabel="Inversiones de mayor a menor" empty="Sin inversiones." />
+    </ChartCard>
   );
 }
 
@@ -79,7 +98,7 @@ function PositionCard({
   const inPesos = currency === "ARS";
   // Prices per unit: two decimals, and more for a dollar price under 10.
   const unitDecimals = (n: number) => (!inPesos && n < 10 ? 4 : 2);
-  const { name, share } = p.assetType === "fund" ? splitFundClass(p.asset) : { name: p.asset, share: null };
+  const { name, share } = splitName(p);
   const priced = own.valueUsd !== null;
 
   return (
@@ -131,6 +150,12 @@ function PositionCard({
         <div className={s.posDetail}>
           <dl className={s.posRows}>
             <div>
+              <dt>Primera compra</dt>
+              <dd>
+                {formatDayMonth(p.heldSince)} {p.heldSince.slice(0, 4)}
+              </dd>
+            </div>
+            <div>
               <dt>Pagaste en total</dt>
               <dd>
                 <Money value={own.costUsd} currency={currency} decimals={0} />
@@ -160,14 +185,6 @@ function PositionCard({
                 </dd>
               </div>
             )}
-            {own.realizedUsd !== 0 && (
-              <div>
-                <dt>{own.realizedUsd > 0 ? "Ya ganaste vendiendo" : "Ya perdiste vendiendo"}</dt>
-                <dd>
-                  <Money value={Math.abs(own.realizedUsd)} currency={currency} decimals={0} />
-                </dd>
-              </div>
-            )}
           </dl>
           <div className={s.posFoot}>
             <span>{p.priceSource ? SOURCE_LABEL[p.priceSource] : "Sin cotización"}</span>
@@ -191,7 +208,6 @@ export function PositionCards({
   manualAvailable: boolean;
 }) {
   const open = positions.filter((p) => !p.closed);
-  const closed = positions.filter((p) => p.closed);
   // Each position in the currency it is traded in. The dollar book is the base;
   // the peso one has the same positions with pesos in its amounts.
   const inOwn = (p: Position) => {
@@ -202,31 +218,15 @@ export function PositionCards({
   return (
     <Section label="Posiciones" title="Lo que tenés">
       {open.length === 0 ? (
-        <p className="muted">No tenés posiciones abiertas.</p>
+        <p className="muted">No tenés inversiones en este momento.</p>
       ) : (
-        <div className={s.positions}>
-          {open.map((p, index) => (
-            <PositionCard key={p.key} position={p} {...inOwn(p)} index={index} manual={manual.get(p.key) ?? null} manualAvailable={manualAvailable} />
-          ))}
-        </div>
-      )}
-      {closed.length > 0 && (
         <>
-          <p className={s.closedTitle}>Lo que ya vendiste</p>
-          <ul className={s.closed}>
-            {closed.map((p) => {
-              const { own, currency } = inOwn(p);
-              return (
-                <li key={p.key} className={s.closedRow}>
-                  <span>{p.asset}</span>
-                  <span>
-                    {own.realizedUsd >= 0 ? "Ganaste" : "Perdiste"}{" "}
-                    <Money className={own.realizedUsd >= 0 ? s.in : s.out} value={Math.abs(own.realizedUsd)} currency={currency} decimals={0} />
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          <p className="muted">Lo que gana o pierde cada una desde que la compraste.</p>
+          <div className={s.positions}>
+            {open.map((p, index) => (
+              <PositionCard key={p.key} position={p} {...inOwn(p)} index={index} manual={manual.get(p.key) ?? null} manualAvailable={manualAvailable} />
+            ))}
+          </div>
         </>
       )}
     </Section>

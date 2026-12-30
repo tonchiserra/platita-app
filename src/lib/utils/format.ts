@@ -24,11 +24,11 @@ export function formatNumber(value: number, decimals = 0): string {
   });
 }
 
-export function formatCompactNumber(value: number): string {
+export function formatCompactNumber(value: number, millionDecimals?: number): string {
   const abs = Math.abs(value);
   const sign = value < 0 ? "−" : "";
   if (abs >= 1e9) return `${sign}${formatNumber(abs / 1e9, abs >= 1e10 ? 0 : 1)} B`;
-  if (abs >= 1e6) return `${sign}${formatNumber(abs / 1e6, abs >= 1e7 ? 0 : 1)} M`;
+  if (abs >= 1e6) return `${sign}${formatNumber(abs / 1e6, millionDecimals ?? (abs >= 1e7 ? 0 : 1))} M`;
   if (abs >= 1e3) return `${sign}${formatNumber(abs / 1e3, abs >= 1e4 ? 0 : 1)} k`;
   return `${sign}${formatNumber(abs, 0)}`;
 }
@@ -39,7 +39,7 @@ export function formatMoney(amount: number, currency: Currency = "ARS", options:
   const sign = value < 0 ? "−" : options.signed && value > 0 ? "+" : "";
   const abs = Math.abs(value);
 
-  if (options.compact) return `${sign}${symbol} ${formatCompactNumber(abs)}`;
+  if (options.compact) return `${sign}${symbol} ${formatCompactNumber(abs, options.decimals)}`;
 
   if (currency === "BTC" || currency === "ETH") {
     const digits = abs.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: options.decimals ?? 8 });

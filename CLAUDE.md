@@ -89,6 +89,7 @@ An inline script in `src/app/layout.tsx` runs before first paint and sets the at
 
 - `Charts.tsx`: `ChartCard` (title, legend, optional extra controls and toggle chip, footnote, "Ver tabla"), `BarChart` (one series, or two grouped), `LineChart`, `ChartTable`, `ToggleView`.
   - X coordinates are **percentages**, so a chart fits any width with no measuring. Line paths live in a stretched `viewBox` with `vector-effect: non-scaling-stroke`, and end dots sit in a percentage overlay so they stay round.
+  - `Donut.tsx`: parts of a whole in pesos (ring plus ranked list), used by `MonthlyDonut` and by the portfolio. Slots go by size, because the palette is only validated between neighbours.
   - Hover and tap readouts are CSS (`:hover` / `:focus`) on one focusable column per month, each with an `aria-label` summary.
   - Bars have a rounded data end and a square foot (taller rect clipped at the baseline). The open month is drawn lighter.
 - `MonthlyDonut.tsx` and `GrowthChart.tsx` are the client charts (month stepper; time range). Category colour is fixed over the whole window, so a category keeps its colour between months.
@@ -98,10 +99,10 @@ An inline script in `src/app/layout.tsx` runs before first paint and sets the at
 - Bars start at zero (`zeroScale`). Lines hug the data (`axisScale` in `src/lib/utils/chart-scale.ts`). Ticks are compact with a decimal when needed (22,5 M).
 - Chart colours are tokens (`--chart-*` in `tokens.css`), validated with the dataviz skill's `validate_palette.js` in both modes:
   - **Ingresos are green and gastos are red**, as the user asked. The pair is kept CVD-safe by separating lightness (dark green and light red; inverted in dark mode).
-  - The patrimony and portfolio-value line is brand blue. The dollarized line is amber, and so is invested capital on the portfolio chart (both are the "second line").
+  - The patrimony and portfolio-value line is brand blue. The dollarized line is amber on both charts. What was paid is a grey reference line (`--chart-reference`, checked against the blue and the amber).
   - The donut takes six categorical hues from the dataviz reference palette, with no green or red so they don't read as gain or loss, plus a neutral step for the rest.
 
-The six product charts and where they live: ingresos (Ingresos), gastos and the monthly donut (Gastos), ingresos vs. gastos (Inicio), capital growth with "vs. dolarizado" (Inicio, Patrimonio). Inversiones adds the portfolio performance chart; Trading has its running result, **weekly** (`runningResultByWeek`, keys are Mondays). `LineChart`/`ChartTable` take `period="week"` for that: only the labels change ("Semana del 17 nov", ticks "17 nov", at most 5 on the axis, with the last one right-aligned).
+The six product charts and where they live: ingresos (Ingresos), gastos and the monthly donut (Gastos), ingresos vs. gastos (Inicio), capital growth with "vs. dolarizado" (Inicio, Patrimonio). Inversiones adds the portfolio donut ("Cómo se reparte", today's holdings) and the performance chart; Trading has its running result, **weekly** (`runningResultByWeek`, keys are Mondays). `LineChart`/`ChartTable` take `period="week"` for that: only the labels change ("Semana del 17 nov", ticks "17 nov", at most 5 on the axis, with the last one right-aligned).
 
 ### Currency conversion
 
@@ -128,7 +129,7 @@ What the money earned beyond what was saved into it, in **dollars** (each close 
 ### Investments
 
 - `investments.side` is `buy` | `sell` (migration 004). Rows without it are purchases. `getInvestments` selects `*` so the page still works before the migration, and `hasSidesColumn()` hides sales until it is applied.
-- `src/lib/utils/portfolio.ts` (pure, tested): `buildPositions` uses average cost in USD (each operation converted at the blue of its date). A sale realizes `proceeds − avg × units` and leaves the average unchanged. `buildPerformance` produces the monthly invested-vs-value series; a month with no price carries the holding at cost.
+- `src/lib/utils/portfolio.ts` (pure, tested): `buildPositions` uses average cost in USD (each operation converted at the blue of its date). A sale realizes `proceeds − avg × units` and leaves the average unchanged. `buildPerformance` produces the monthly cost-vs-value series; a month with no price carries the holding at cost.
 - Current prices, in priority order:
   1. `asset_prices` (manual, per user, migration 004).
   2. data912 (`src/lib/api/market.ts`) for CEDEARs, stocks and bonds. ARS ÷ today's blue; `D`/`C` tickers are USD; fixed income quotes per 100 face value.
@@ -136,7 +137,8 @@ What the money earned beyond what was saved into it, in **dollars** (each close 
   4. Binance (`src/lib/api/crypto-prices.ts`, any `<ASSET>USDT` pair).
 - History: Binance monthly klines, data912 `/historical/*` and ArgentinaDatos `/fondos/{slug}/historico`. data912 has no history for some CEDEARs it quotes live (NU, SPCX, IBIT, ANT, SHOP, PETR3, IVE), and it does not adjust for ratio changes (SPY went 3 to 1 on 2026-05-29).
 - **Two books, dollars and pesos.** `buildPositions` runs in USD at the blue of each date, and `buildPesoBook` runs it again in nominal pesos (its `…Usd` fields then hold pesos). The hero, the summary and the cards of assets traded only in pesos (`traded`) lead with the peso book, like the bank and like the chart; the dollar result goes underneath. The two can have opposite signs when the blue rises faster than the asset. Costs include commissions; Brubank's own figure leaves them out.
-- **Position cards** are native `<details>`: closed, they show value, result, day change and the dollar %; a tap opens cost, price, dollar result, sales and the manual price. A holding without a price starts open. Funds show their class apart (`splitFundClass`). **Plain words, no broker jargon** ("Vas ganando", "Pagaste", "Ya ganaste", never "sin realizar / realizado"): the user did not understand it.
+- **Position cards** are native `<details>`: closed, they show value, result, day change and the dollar %; a tap opens cost, price, dollar result and the manual price. A holding without a price starts open. Results run **since the holding was bought** (`heldSince`: the first purchase after the last time it was at zero), and the page says so. Funds show their class apart (`splitFundClass`). **Plain words, no broker jargon** ("Vas ganando", "Pagaste", never "sin realizar / realizado"): the user did not understand it.
+- **The page shows only what is held today** (user request, 2026-12-30): no results of past sales, no list of sold assets. The chart compares each month's holdings with what they had cost (`costUsd`), so its last gap is the "Vas ganando" figure. `PerformanceCard` adds the "vs. dolarizado" line, on by default (`toggle.defaultOn`): the dollar cost of those holdings at each month's blue (`dollarizedCost`), whose last gap is the dollar result. `buildPositions` still computes the realized result, but nothing shows it.
 - **Interest accounts** (`yield_accounts`, migration 008): the "Cuentas que rinden" section of the investments page (`YieldAccounts.tsx`, pure logic in `src/lib/utils/yield-accounts.ts`). Balance, interest earned and nominal rate, typed by hand. Never a percentage over what was invested, because money goes in and out daily. They don't add to the portfolio value (the patrimony closes already hold them) and are not in the export. `readBalance` accepts both `123.456,78` and Lemon's `1,234,567.92`. The section hides while the table is missing.
 
 ### Trading

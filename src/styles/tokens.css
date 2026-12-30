@@ -74,6 +74,7 @@
   --chart-line: var(--color-azul);
   --chart-line-2: #c27a1a;
   --chart-neutral: #a7a3a1;
+  --chart-reference: #757170;
   --chart-s1: #2a78d6;
   --chart-s2: #eb6834;
   --chart-s3: #1baf7a;
@@ -211,6 +212,7 @@ html.dark {
   --chart-line: #5a85d0;
   --chart-line-2: #bd8430;
   --chart-neutral: #6b6766;
+  --chart-reference: #b9b5b3;
   --chart-s1: #3987e5;
   --chart-s2: #d95926;
   --chart-s3: #199e70;

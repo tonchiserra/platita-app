@@ -533,9 +533,8 @@
 }
 .rankName {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* A long fund name wraps: cut, it could be mistaken for another. */
+  overflow-wrap: anywhere;
 }
 .rankValue {
   font-variant-numeric: tabular-nums;

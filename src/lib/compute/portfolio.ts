@@ -4,7 +4,7 @@ import { getCryptoMonthlyCloses, getCryptoPriceMap } from "@/lib/api/crypto-pric
 import { getFundMonthlyCloses, getFundQuotes } from "@/lib/api/funds";
 import { getMarketMonthlyCloses, getMarketQuotes } from "@/lib/api/market";
 import { getAssetPrices, getConverter, getInvestments, type InvestmentRow } from "@/lib/data";
-import { assetKey, buildPerformance, buildPesoBook, buildPositions, type CurrentPrice, type Operation } from "@/lib/utils/portfolio";
+import { assetKey, buildPerformance, buildPesoBook, buildPositions, dollarizedCost, type CurrentPrice, type Operation } from "@/lib/utils/portfolio";
 import { currentMonthKey, endOfMonth, monthRange } from "@/lib/utils/format";
 
 /**
@@ -59,15 +59,17 @@ export const getPortfolio = cache(async () => {
 
 export interface PerformanceSeries {
   months: string[];
-  invested: { ars: number[]; usd: number[] };
+  cost: { ars: number[]; usd: number[] };
   value: { ars: number[]; usd: number[] };
+  /** The cost of those holdings had it bought dollars at the blue of each purchase. */
+  dollarized: { ars: number[]; usd: number[] };
   atCost: boolean[];
 }
 
 /**
- * Monthly invested capital against market value. Month-end closes come from
+ * What the holdings of each month had cost, against their market value. Month-end closes come from
  * Binance (crypto), data912 (the Argentine market) and ArgentinaDatos (funds); a month without a
- * price carries the holding at cost. Pesos: invested is nominal, value is the
+ * price carries the holding at cost. Pesos: the cost is nominal, value is the
  * dollar value at that month's blue.
  */
 export const getPerformance = cache(async (): Promise<PerformanceSeries | null> => {
@@ -111,15 +113,18 @@ export const getPerformance = cache(async (): Promise<PerformanceSeries | null> 
   const toUsd = (op: Operation) => conv.toUsd({ amount: op.total_amount, currency: op.currency, date: op.date });
   const toArs = (op: Operation) => conv.toArs({ amount: op.total_amount, currency: op.currency, date: op.date });
   const usd = buildPerformance(ops, months, toUsd, priceUsdAt);
+  // Today at the live rate, so the last point is the figure at the top of the page.
+  const rateAt = (month: string) => (month === current && conv.fx.usdRate) || conv.blue(endOfMonth(month));
   const ars = buildPerformance(ops, months, toArs, (key, month) => {
     const p = priceUsdAt(key, month);
-    return p === null ? null : p * conv.blue(endOfMonth(month));
+    return p === null ? null : p * rateAt(month);
   });
 
   return {
     months,
-    invested: { usd: usd.map((p) => p.investedUsd), ars: ars.map((p) => p.investedUsd) },
+    cost: { usd: usd.map((p) => p.costUsd), ars: ars.map((p) => p.costUsd) },
     value: { usd: usd.map((p) => p.valueUsd), ars: ars.map((p) => p.valueUsd) },
+    dollarized: { usd: usd.map((p) => p.costUsd), ars: dollarizedCost(usd, rateAt) },
     atCost: usd.map((p) => p.atCost),
   };
 });

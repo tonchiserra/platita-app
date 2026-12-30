@@ -19,15 +19,12 @@
 /* ---------- Summary ---------- */
 .summary {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-12);
 }
 @media (max-width: 640px) {
   .summary {
-    grid-template-columns: 1fr 1fr;
-  }
-  .summary > :first-child {
-    grid-column: 1 / -1;
+    grid-template-columns: 1fr;
   }
 }
 .stat {
@@ -278,25 +275,6 @@
   font-size: var(--fs-12);
   color: var(--text-2);
 }
-.closedTitle {
-  font-size: var(--fs-13);
-  color: var(--text-2);
-}
-.closed {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--border);
-}
-.closedRow {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-12);
-  padding: var(--space-10) 0;
-  border-bottom: 1px solid var(--border);
-  font-size: var(--fs-14);
-}
-
 /* ---------- Operations ---------- */
 .ops {
   list-style: none;

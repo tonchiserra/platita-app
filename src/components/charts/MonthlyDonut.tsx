@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { Button, Money } from "@/components/ui";
-import { formatMonthKey, formatPercent } from "@/lib/utils/format";
+import { Button } from "@/components/ui";
+import { formatMonthKey } from "@/lib/utils/format";
+import { Donut } from "./Donut";
 import s from "./chart.module.css";
 
 export interface DonutSlice {
@@ -18,16 +19,6 @@ export interface DonutSlice {
 export interface DonutMonth {
   month: string;
   slices: DonutSlice[];
-}
-
-const R = 76;
-const STROKE = 22;
-const GAP_PX = 2;
-
-function arc(cx: number, cy: number, r: number, start: number, end: number) {
-  const large = end - start > Math.PI ? 1 : 0;
-  const p = (a: number) => `${(cx + r * Math.sin(a)).toFixed(3)},${(cy - r * Math.cos(a)).toFixed(3)}`;
-  return `M${p(start)}A${r},${r} 0 ${large} 1 ${p(end)}`;
 }
 
 /**
@@ -70,70 +61,14 @@ export function MonthlyDonut({
         </Button>
       </div>
 
-      {(["ars"] as const).map((view) => {
-        const cur = view === "ars" ? "ARS" : "USD";
-        const slices = current.slices.filter((x) => x[view] > 0).sort((a, b) => b[view] - a[view]);
-        const total = slices.reduce((sum, x) => sum + x[view], 0);
-        const gap = GAP_PX / R;
-        let angle = 0;
-
-        return (
-          // Keyed by month as well, so stepping to another month redraws the donut.
-          <div key={`${view}-${current.month}`} className={s.donutWrap}>
-            <div className={s.donut}>
-              <svg viewBox="0 0 200 200" role="img" aria-label={`Gastos de ${formatMonthKey(current.month)} por categoría`}>
-                {total === 0 ? (
-                  <circle cx={100} cy={100} r={R} fill="none" stroke="var(--block)" strokeWidth={STROKE} />
-                ) : (
-                  slices.map((slice, i) => {
-                    const sweep = (slice[view] / total) * Math.PI * 2;
-                    const start = angle + (slices.length > 1 ? gap / 2 : 0);
-                    const end = angle + sweep - (slices.length > 1 ? gap / 2 : 0);
-                    angle += sweep;
-                    if (slices.length === 1)
-                      return <circle key={slice.name} cx={100} cy={100} r={R} fill="none" stroke={colors[slice.name]} strokeWidth={STROKE} className={s.donutSeg} />;
-                    if (end <= start) return null;
-                    return (
-                      <path
-                        key={slice.name}
-                        d={arc(100, 100, R, start, end)}
-                        fill="none"
-                        stroke={colors[slice.name]}
-                        strokeWidth={STROKE}
-                        className={s.donutSeg}
-                        style={{ "--i": i } as React.CSSProperties}
-                      >
-                        <title>{`${slice.label}: ${formatPercent((slice[view] / total) * 100, { signed: false })}`}</title>
-                      </path>
-                    );
-                  })
-                )}
-              </svg>
-              <div className={s.donutCenter}>
-                <span className={s.donutLabel}>Total</span>
-                <Money className={s.donutTotal} value={total} currency={cur} compact={total >= 1e7} decimals={0} />
-              </div>
-            </div>
-            {slices.length === 0 ? (
-              <p className="muted">Sin gastos este mes.</p>
-            ) : (
-              <ol className={s.rank} aria-label="Categorías de mayor a menor">
-                {slices.map((slice, i) => (
-                  <li key={slice.name} className={s.rankRow} style={{ "--i": Math.min(i, 10) } as React.CSSProperties}>
-                    <span className={s.keyRect} style={{ background: colors[slice.name] }} aria-hidden="true" />
-                    <span className={s.rankName}>
-                      {slice.icon && <span aria-hidden="true">{slice.icon} </span>}
-                      {slice.label}
-                    </span>
-                    <Money className={s.rankValue} value={slice[view]} currency={cur} decimals={0} />
-                    <span className={s.rankPct}>{formatPercent((slice[view] / total) * 100, { signed: false, decimals: 0 })}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        );
-      })}
+      {/* Keyed by month, so stepping to another month redraws the donut. */}
+      <Donut
+        key={current.month}
+        parts={current.slices.map((x) => ({ key: x.name, label: x.label, icon: x.icon, value: x.ars, color: colors[x.name] }))}
+        label={`Gastos de ${formatMonthKey(current.month)} por categoría`}
+        listLabel="Categorías de mayor a menor"
+        empty="Sin gastos este mes."
+      />
     </div>
   );
 }

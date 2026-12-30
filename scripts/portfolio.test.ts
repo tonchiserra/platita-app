@@ -1,4 +1,4 @@
-import { buildPerformance, buildPositions, type Operation } from "@/lib/utils/portfolio";
+import { buildPerformance, buildPositions, dollarizedCost, type Operation } from "@/lib/utils/portfolio";
 
 let pass = 0, fail = 0;
 const check = (n: string, c: boolean, x = "") => {
@@ -83,6 +83,21 @@ section("sin precio");
   check("weights add to 100", near(positions.reduce((s, p) => s + p.weight, 0), 100));
 }
 
+section("desde cuándo se tiene");
+{
+  const ops = [
+    op("2026-01-10", "NU", "buy", 2, 100),
+    op("2026-02-10", "NU", "sell", 1, 60),
+    op("2026-03-10", "NU", "buy", 1, 50),
+    op("2026-01-05", "FCI", "buy", 10, 100),
+    op("2026-02-05", "FCI", "sell", 10, 110),
+    op("2026-04-05", "FCI", "buy", 10, 120),
+  ];
+  const since = Object.fromEntries(buildPositions(ops, toUsd, {}).positions.map((p) => [p.key, p.heldSince]));
+  check("a partial sale keeps the first purchase", since.NU === "2026-01-10");
+  check("selling everything starts over", since.FCI === "2026-04-05");
+}
+
 section("rendimiento mes a mes");
 {
   const ops = [
@@ -92,14 +107,28 @@ section("rendimiento mes a mes");
   const closes: Record<string, number> = { "2026-01": 60_000, "2026-02": 70_000, "2026-03": 90_000 };
   const out = buildPerformance(ops, ["2026-01", "2026-02", "2026-03"], toUsd, (_k, m) => closes[m] ?? null);
   check("one row per month", out.length === 3);
-  check("invested starts at the purchase", near(out[0].investedUsd, 50_000));
+  check("cost starts at the purchase", near(out[0].costUsd, 50_000));
   check("value at the month close", near(out[0].valueUsd, 60_000));
   check("february revalues", near(out[1].valueUsd, 70_000));
-  check("a sale lowers invested by its proceeds", near(out[2].investedUsd, 10_000));
+  check("a sale takes its own cost out, not its proceeds", near(out[2].costUsd, 25_000));
+  const today = buildPositions(ops, toUsd, { BTC: { usd: 90_000, source: "crypto" } }).summary;
+  check("the last gap is today's result on what is held", near(out[2].valueUsd - out[2].costUsd, today.unrealizedUsd));
   check("half a coin left at 90k", near(out[2].valueUsd, 45_000));
   const gap = buildPerformance(ops, ["2026-01", "2026-02"], toUsd, (_k, m) => (m === "2026-01" ? 60_000 : null));
   check("an unknown price carries the holding at cost", near(gap[1].valueUsd, 50_000));
   check("and flags the month", gap[1].atCost && !gap[0].atCost);
+}
+
+section("contra haber comprado dólares");
+{
+  // Bought with pesos when the blue was 1000; it doubles, and the asset only gains 50 % in pesos.
+  const ops = [op("2026-01-15", "MELI", "buy", 10, 100_000, "ARS", "cedear"), op("2026-02-15", "MELI", "sell", 5, 60_000, "ARS", "cedear")];
+  const rate: Record<string, number> = { "2026-01": 1000, "2026-02": 2000 };
+  const usd = buildPerformance(ops, ["2026-01", "2026-02"], toUsd, () => 7.5);
+  const line = dollarizedCost(usd, (m) => rate[m]);
+  check("the month it was bought, it is what was paid", near(line[0], 100_000));
+  check("then the dollar carries what is still held", near(line[1], 50 * 2000));
+  check("the gap is the dollar result at that rate", near(usd[1].valueUsd * 2000 - line[1], (5 * 7.5 - 50) * 2000));
 }
 
 console.log(`\n${pass} ok, ${fail} failed`);

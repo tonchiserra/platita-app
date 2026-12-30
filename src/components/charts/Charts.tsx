@@ -42,7 +42,7 @@ export function ChartCard({
   subtitle?: ReactNode;
   legend?: ReactNode;
   /** A chip that swaps `[data-toggle-view]` children: used for "vs. dolarizado". */
-  toggle?: { label: string };
+  toggle?: { label: string; defaultOn?: boolean };
   table?: ReactNode;
   note?: ReactNode;
   /** Extra controls before the toggle and the currency switch (e.g. the time range). */
@@ -62,7 +62,7 @@ export function ChartCard({
             {extra}
             {toggle && (
               <label className={s.toggle}>
-                <input type="checkbox" />
+                <input type="checkbox" defaultChecked={toggle.defaultOn} />
                 <span className={s.toggleDot} aria-hidden="true" />
                 {toggle.label}
               </label>
@@ -601,6 +601,8 @@ export const chartVars = {
   expense: "var(--chart-expense)",
   line: "var(--chart-line)",
   line2: "var(--chart-line-2)",
+  /** A line that is only there to be compared with: grey, so it isn't one more series. */
+  reference: "var(--chart-reference)",
   /** Six named categories, then the neutral "rest" step for everything after them. */
   slots: ["var(--chart-s1)", "var(--chart-s2)", "var(--chart-s3)", "var(--chart-s4)", "var(--chart-s5)", "var(--chart-s6)", "var(--chart-s7)"],
   neutral: "var(--chart-neutral)",

@@ -19,8 +19,12 @@
 
 - **Tipo de activo `fund`.** El activo se guarda con el nombre completo y la clase («SBS Acciones Argentina - Clase A»), porque cada clase tiene otro valor. El slug sale del nombre. Las unidades son cuotapartes.
 - **Cada posición en su moneda.** Lo que se compra solo en pesos (CEDEARs, SBS Acciones) se muestra en pesos nominales, como en el banco, y el resultado en dólares al blue de cada compra queda abajo. El fondo en dólares se muestra en dólares. El valor de la cartera y el resumen también van primero en pesos nominales, igual que el gráfico.
-- **Tarjetas de posiciones.** Cerradas muestran cuánto vale y cuánto se gana (en pesos, en dólares y hoy). Al tocarlas se abre el resto: lo pagado, el promedio por unidad, el precio, lo ganado en ventas, la fuente y el precio manual. Una posición sin precio aparece abierta.
-- **Palabras simples.** «Vas ganando», «Pagaste» y «Ya ganaste» en lugar de «resultado sin realizar», «invertido» y «resultado realizado».
+- **Tarjetas de posiciones.** Cerradas muestran cuánto vale y cuánto se gana (en pesos, en dólares y hoy). Al tocarlas se abre el resto: lo pagado, el promedio por unidad, el precio, la fuente y el precio manual. Una posición sin precio aparece abierta.
+- **Palabras simples.** «Vas ganando» y «Pagaste» en lugar de «resultado sin realizar» e «invertido».
+- **Solo lo que tenés hoy.** La página no muestra lo ganado en ventas ni los activos ya vendidos. El gráfico compara, cada mes, lo que tenías con lo que te había costado: su último punto coincide con «Vas ganando». Las ventas siguen en «Compras y ventas», que es el registro.
+- **Torta «Cómo se reparte».** Cuánto pesa cada inversión en la cartera, a su valor de hoy en pesos. Usa el mismo componente que la de Gastos.
+- **Rendimiento contra el dólar.** El gráfico suma la línea «Si hubieras comprado dólares»: lo pagado en cada compra, pasado a dólares al blue de ese día y valuado al blue de cada mes. Arranca visible y se oculta con «vs. dolarizado», como en Patrimonio. El último punto da el mismo resultado en dólares que la tarjeta de arriba.
+- **Desde cuándo.** El resultado de cada posición cuenta desde que se compró lo que todavía se tiene. Si se vendió todo y se volvió a comprar, arranca de nuevo. El detalle muestra la fecha de esa primera compra.
 - **Comisiones incluidas.** El costo es lo que se pagó. Brubank calcula su rendimiento sin la comisión (cerca de 0,9 %), así que Platita da un poco menos.
 
 ## Fuera de alcance

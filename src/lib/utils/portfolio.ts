@@ -1,6 +1,6 @@
 /**
  * The portfolio's arithmetic: positions, realized results and the monthly
- * invested-vs-value series. Pure and import-free, so it is testable on its own
+ * cost-vs-value series. Pure and import-free, so it is testable on its own
  * and safe to import from either side.
  *
  * Everything is measured in **USD**. An operation paid in pesos is converted
@@ -55,7 +55,8 @@ export interface Position {
   unrealizedPct: number | null;
   /** Share of the portfolio's value, 0–100. Unpriced positions weigh at cost. */
   weight: number;
-  firstDate: string;
+  /** First purchase of what is held now: selling everything and buying again starts over. */
+  heldSince: string;
   operations: number;
   closed: boolean;
 }
@@ -120,16 +121,17 @@ export function buildPositions(
   toUsd: (op: Operation) => number,
   prices: Record<string, CurrentPrice>
 ): { positions: Position[]; summary: PortfolioSummary } {
-  const books = new Map<string, Book & { asset: string; assetType: string; firstDate: string; operations: number }>();
+  const books = new Map<string, Book & { asset: string; assetType: string; heldSince: string; operations: number }>();
 
   for (const op of chronological(ops)) {
     const key = assetKey(op.asset);
     let book = books.get(key);
     if (!book) {
-      book = { units: 0, costUsd: 0, boughtUsd: 0, soldUsd: 0, realizedUsd: 0, asset: op.asset.trim(), assetType: op.asset_type, firstDate: op.date, operations: 0 };
+      book = { units: 0, costUsd: 0, boughtUsd: 0, soldUsd: 0, realizedUsd: 0, asset: op.asset.trim(), assetType: op.asset_type, heldSince: op.date, operations: 0 };
       books.set(key, book);
     }
     book.operations += 1;
+    if (op.side === "buy" && book.units <= DUST) book.heldSince = op.date;
     apply(book, op, toUsd(op));
   }
 
@@ -155,7 +157,7 @@ export function buildPositions(
       unrealizedUsd,
       unrealizedPct: unrealizedUsd !== null && b.costUsd > 0 ? (unrealizedUsd / b.costUsd) * 100 : null,
       weight: 0,
-      firstDate: b.firstDate,
+      heldSince: b.heldSince,
       operations: b.operations,
       closed: !open,
     };
@@ -181,7 +183,7 @@ export function buildPositions(
 
   // Open positions by value, closed ones after, most recently opened first.
   positions.sort((a, b) =>
-    a.closed !== b.closed ? (a.closed ? 1 : -1) : (b.valueUsd ?? b.costUsd) - (a.valueUsd ?? a.costUsd) || (a.firstDate < b.firstDate ? 1 : -1)
+    a.closed !== b.closed ? (a.closed ? 1 : -1) : (b.valueUsd ?? b.costUsd) - (a.valueUsd ?? a.costUsd) || (a.heldSince < b.heldSince ? 1 : -1)
   );
 
   return { positions, summary };
@@ -216,8 +218,8 @@ export function buildPesoBook(
 
 export interface PerformancePoint {
   month: string;
-  /** Purchases minus sale proceeds to date. */
-  investedUsd: number;
+  /** What the units held at month end had cost. Sold units leave with their cost. */
+  costUsd: number;
   /** Units held at month end × that month's close. */
   valueUsd: number;
   /** True when some holding had no price that month and was carried at cost. */
@@ -238,7 +240,6 @@ export function buildPerformance(
 ): PerformancePoint[] {
   const sorted = chronological(ops);
   const books = new Map<string, Book>();
-  let invested = 0;
   let cursor = 0;
 
   return months.map((month) => {
@@ -247,22 +248,28 @@ export function buildPerformance(
       const key = assetKey(op.asset);
       const book = books.get(key) ?? { units: 0, costUsd: 0, boughtUsd: 0, soldUsd: 0, realizedUsd: 0 };
       books.set(key, book);
-      const usd = toUsd(op);
-      const before = book.soldUsd;
-      apply(book, op, usd);
-      invested += op.side === "buy" ? usd : -(book.soldUsd - before);
+      apply(book, op, toUsd(op));
     }
 
     let value = 0;
+    let cost = 0;
     let atCost = false;
     for (const [key, book] of books) {
       if (book.units <= DUST) continue;
+      cost += book.costUsd;
       const price = priceAt(key, month);
       if (price === null) {
         value += book.costUsd;
         atCost = true;
       } else value += book.units * price;
     }
-    return { month, investedUsd: invested, valueUsd: value, atCost };
+    return { month, costUsd: cost, valueUsd: value, atCost };
   });
 }
+
+/**
+ * The same money, had it bought dollars instead: the dollar cost of what was
+ * held each month, at that month's rate. Takes the points measured in USD.
+ */
+export const dollarizedCost = (usdPoints: readonly PerformancePoint[], rateAt: (month: string) => number): number[] =>
+  usdPoints.map((p) => p.costUsd * rateAt(p.month));

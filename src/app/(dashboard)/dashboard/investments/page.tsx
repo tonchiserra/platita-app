@@ -2,9 +2,9 @@ import { Suspense } from "react";
 import { Section, Skeleton } from "@/components/ui";
 import { Icon } from "@/components/ui/Icon";
 import { Hero } from "@/components/dashboard/Hero";
-import { ChartCard, ChartTable, Legend, LineChart, chartVars } from "@/components/charts/Charts";
 import { NewOperationButton, OperationList } from "@/components/investments/PortfolioClient";
-import { PortfolioSummaryBoxes, PositionCards } from "@/components/investments/Positions";
+import { PerformanceCard } from "@/components/investments/PerformanceCard";
+import { PortfolioDonut, PortfolioSummaryBoxes, PositionCards } from "@/components/investments/Positions";
 import { YieldAccounts } from "@/components/investments/YieldAccounts";
 import { getPlatforms, getYieldAccounts, hasSidesColumn } from "@/lib/data";
 import { getPerformance, getPortfolio } from "@/lib/compute/portfolio";
@@ -60,6 +60,8 @@ async function PortfolioContent() {
         </div>
       )}
 
+      <PortfolioDonut positions={positions} pesos={pesos} />
+
       {ops.length > 0 && (
         <Suspense fallback={<Skeleton height={340} />}>
           <PerformanceChart />
@@ -86,41 +88,5 @@ async function PortfolioContent() {
 
 async function PerformanceChart() {
   const perf = await getPerformance();
-  if (!perf) return null;
-  const current = currentMonthKey();
-  const notes = perf.atCost.map((c) => (c ? "Algún activo sin precio ese mes: va al costo" : undefined));
-  return (
-    <ChartCard
-      title="Rendimiento"
-      subtitle="Lo que pusiste contra lo que vale, mes a mes."
-      legend={
-        <Legend
-          items={[
-            { label: "Valor de mercado", color: chartVars.line, kind: "line" },
-            { label: "Capital invertido", color: chartVars.line2, kind: "line" },
-          ]}
-        />
-      }
-      table={
-        <ChartTable
-          months={perf.months}
-          columns={[
-            { label: "Valor", values: perf.value },
-            { label: "Invertido", values: perf.invested },
-          ]}
-        />
-      }
-      note="Invertido: compras menos lo cobrado por ventas. En ARS, el valor se pasa al blue de cada mes."
-    >
-      <LineChart
-        months={perf.months}
-        current={current}
-        notes={notes}
-        series={[
-          { key: "value", label: "Valor", color: chartVars.line, values: perf.value, area: true },
-          { key: "invested", label: "Invertido", color: chartVars.line2, values: perf.invested },
-        ]}
-      />
-    </ChartCard>
-  );
+  return perf && <PerformanceCard perf={perf} current={currentMonthKey()} />;
 }
